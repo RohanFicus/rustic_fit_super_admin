@@ -476,21 +476,28 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
   DataRow _buildOrderRow(Map<String, dynamic> order) {
     Color statusColor;
     final status = order['status']?.toString() ?? 'New';
-    switch (status) {
-      case 'New':
+    final statusLower = status.toLowerCase();
+    switch (statusLower) {
+      case 'new':
+      case 'pending':
         statusColor = Colors.blue;
         break;
-      case 'Assigned':
+      case 'assigned':
         statusColor = Colors.orange;
         break;
-      case 'In Tailoring':
+      case 'in tailoring':
+      case 'stitching':
         statusColor = Colors.purple;
         break;
-      case 'Ready':
+      case 'ready':
+      case 'ready to ship':
         statusColor = Colors.teal;
         break;
-      case 'Delivered':
+      case 'delivered':
         statusColor = Colors.green;
+        break;
+      case 'cancelled':
+        statusColor = Colors.red;
         break;
       default:
         statusColor = Colors.grey;
@@ -560,7 +567,7 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              status,
+              statusLower == 'pending' ? 'New' : status,
               style: TextStyle(
                 color: statusColor,
                 fontSize: 11,

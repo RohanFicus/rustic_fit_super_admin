@@ -61,13 +61,219 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
+  Future<void> _showAssignTailorDialog(Map<String, dynamic> order) async {
+    List<Map<String, dynamic>> tailors = [];
+    bool loadingTailors = true;
+
+    final selectedTailor = await showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            if (loadingTailors) {
+              SupabaseService().getTailors().then((data) {
+                setDialogState(() {
+                  tailors = data;
+                  loadingTailors = false;
+                });
+              }).catchError((e) {
+                setDialogState(() {
+                  loadingTailors = false;
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Failed to load tailors: $e')),
+                );
+              });
+            }
+
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+              title: Text('Assign Tailor for Order ${order['order_number'] ?? ''}'),
+              content: loadingTailors
+                  ? const SizedBox(
+                      height: 100,
+                      child: Center(child: CircularProgressIndicator(color: Color(0xFF6A1B9A))),
+                    )
+                  : tailors.isEmpty
+                      ? const Text('No tailors available.')
+                      : SizedBox(
+                          width: 400,
+                          height: 300,
+                          child: ListView.builder(
+                            itemCount: tailors.length,
+                            itemBuilder: (context, index) {
+                              final tailor = tailors[index];
+                              return Card(
+                                margin: const EdgeInsets.symmetric(vertical: 4),
+                                child: ListTile(
+                                  leading: const CircleAvatar(
+                                    backgroundColor: Color(0xFFF3E5F5),
+                                    child: Icon(Icons.person, color: Color(0xFF6A1B9A)),
+                                  ),
+                                  title: Text(tailor['name'] ?? 'Unknown'),
+                                  subtitle: Text(tailor['specialty'] ?? tailor['phone'] ?? ''),
+                                  trailing: const Icon(Icons.chevron_right_rounded),
+                                  onTap: () {
+                                    Navigator.pop(context, tailor);
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (selectedTailor != null && selectedTailor is Map<String, dynamic>) {
+      setState(() => _isLoading = true);
+      try {
+        final orderId = order['id'].toString();
+        final tailorId = selectedTailor['id'].toString();
+
+        await SupabaseService().updateOrder(orderId, {
+          'tailor_id': tailorId,
+          'status': 'Assigned',
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Assigned ${selectedTailor['name']} to order ${order['order_number']}'),
+              backgroundColor: Colors.green,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        _loadOrders();
+      } catch (e) {
+        setState(() => _isLoading = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to assign tailor: $e'),
+              backgroundColor: Colors.redAccent,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _showUpdateStatusDialog(Map<String, dynamic> order) async {
+    final currentStatus = order['status']?.toString() ?? 'pending';
+    String? selectedStatus = currentStatus;
+
+    final statuses = [
+      {'value': 'pending', 'label': 'Ordered (New)'},
+      {'value': 'confirmed', 'label': 'Measured'},
+      {'value': 'stitching', 'label': 'Stitching'},
+      {'value': 'shipped', 'label': 'Shipped'},
+      {'value': 'delivered', 'label': 'Delivered'},
+      {'value': 'cancelled', 'label': 'Cancelled'},
+    ];
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          title: Text('Update Status for Order ${order['order_number'] ?? ''}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Select new order status:', style: TextStyle(fontSize: 14)),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                value: selectedStatus,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                ),
+                items: statuses.map((status) {
+                  return DropdownMenuItem<String>(
+                    value: status['value'],
+                    child: Text(status['label']!),
+                  );
+                }).toList(),
+                onChanged: (val) {
+                  selectedStatus = val;
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, selectedStatus),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF6A1B9A),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text('Update'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (result != null && result != currentStatus) {
+      setState(() => _isLoading = true);
+      try {
+        final orderId = order['id'].toString();
+        await SupabaseService().updateOrder(orderId, {
+          'status': result,
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Updated order ${order['order_number']} status to $result'),
+              backgroundColor: Colors.green,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        _loadOrders();
+      } catch (e) {
+        setState(() => _isLoading = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to update status: $e'),
+              backgroundColor: Colors.redAccent,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Filter and search
     List<Map<String, dynamic>> filteredOrders = _allOrders.where((order) {
+      final dbStatus = order['status']?.toString().toLowerCase() ?? 'new';
+      final isNewFilter = _selectedFilter == 'New';
       final statusMatch = _selectedFilter == 'All' ||
-          (order['status']?.toString().toLowerCase() ==
-              _selectedFilter.toLowerCase());
+          (isNewFilter
+              ? (dbStatus == 'new' || dbStatus == 'pending')
+              : dbStatus == _selectedFilter.toLowerCase());
 
       final customerObj = order['customers'];
       final customerName = customerObj is Map
@@ -405,21 +611,28 @@ class _OrdersScreenState extends State<OrdersScreen> {
   DataRow _buildOrderRow(Map<String, dynamic> order) {
     Color statusColor;
     final status = order['status']?.toString() ?? 'New';
-    switch (status) {
-      case 'New':
+    final statusLower = status.toLowerCase();
+    switch (statusLower) {
+      case 'new':
+      case 'pending':
         statusColor = Colors.blue;
         break;
-      case 'Assigned':
+      case 'assigned':
         statusColor = Colors.orange;
         break;
-      case 'In Tailoring':
+      case 'in tailoring':
+      case 'stitching':
         statusColor = Colors.purple;
         break;
-      case 'Ready':
+      case 'ready':
+      case 'ready to ship':
         statusColor = Colors.teal;
         break;
-      case 'Delivered':
+      case 'delivered':
         statusColor = Colors.green;
+        break;
+      case 'cancelled':
+        statusColor = Colors.red;
         break;
       default:
         statusColor = Colors.grey;
@@ -526,7 +739,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         DataCell(
           tailorName == 'Unassigned'
               ? TextButton(
-                  onPressed: () {},
+                  onPressed: () => _showAssignTailorDialog(order),
                   child: const Text(
                     'Assign Now',
                     style: TextStyle(
@@ -536,31 +749,57 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ),
                   ),
                 )
-              : Row(
-                  children: [
-                    const Icon(
-                      Icons.person_outline_rounded,
-                      size: 14,
-                      color: Colors.grey,
+              : InkWell(
+                  onTap: () => _showAssignTailorDialog(order),
+                  borderRadius: BorderRadius.circular(4),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.person_outline_rounded,
+                          size: 14,
+                          color: Colors.grey,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          tailorName,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            decoration: TextDecoration.underline,
+                            color: Color(0xFF6A1B9A),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    Text(tailorName, style: const TextStyle(fontSize: 13)),
-                  ],
+                  ),
                 ),
         ),
         DataCell(
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: statusColor.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              status,
-              style: TextStyle(
-                color: statusColor,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
+          InkWell(
+            onTap: () => _showUpdateStatusDialog(order),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: statusColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    statusLower == 'pending' ? 'New' : status,
+                    style: TextStyle(
+                      color: statusColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.arrow_drop_down_rounded, color: statusColor, size: 16),
+                ],
               ),
             ),
           ),
@@ -589,8 +828,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   size: 20,
                   color: Colors.grey,
                 ),
-                onPressed: () {},
-                tooltip: 'Edit',
+                onPressed: () => _showAssignTailorDialog(order),
+                tooltip: 'Assign/Edit Tailor',
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.change_circle_outlined,
+                  size: 20,
+                  color: Colors.grey,
+                ),
+                onPressed: () => _showUpdateStatusDialog(order),
+                tooltip: 'Update Order Status',
               ),
             ],
           ),

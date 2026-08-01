@@ -11,6 +11,7 @@ import 'screens/orders_screen.dart';
 import 'screens/products_screen.dart';
 import 'screens/tailors_screen.dart';
 import 'screens/transactions_screen.dart';
+import 'screens/banners_screen.dart';
 import 'services/supabase_service.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -36,6 +37,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     {'title': 'Products', 'icon': Icons.inventory_2_rounded},
     {'title': 'Measurements', 'icon': Icons.straighten_rounded},
     {'title': 'Locations', 'icon': Icons.location_on_rounded},
+    {'title': 'Banners', 'icon': Icons.image_rounded},
   ];
 
   @override
@@ -290,6 +292,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         return const MeasurementsScreen();
       case 'Locations':
         return const LocationsScreen();
+      case 'Banners':
+        return const BannersScreen();
       default:
         return _buildPlaceholderContent();
     }

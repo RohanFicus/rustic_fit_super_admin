@@ -23,7 +23,7 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
     try {
       final data = await SupabaseService().getMeasurementTemplates();
       setState(() {
-        _measurementTemplates = data;
+        _measurementTemplates = data.where((t) => t['category'] != 'Banner').toList();
         _isLoading = false;
       });
     } catch (e) {

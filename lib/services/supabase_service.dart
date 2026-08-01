@@ -151,6 +151,28 @@ class SupabaseService {
   }
 
   // ==========================================
+  // TAILOR REQUESTS
+  // ==========================================
+
+  Future<List<Map<String, dynamic>>> getTailorRequests() async {
+    final response = await _client
+        .from('tailor_requests')
+        .select()
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(response);
+  }
+
+  Future<Map<String, dynamic>> updateTailorRequestStatus(String id, String status) async {
+    final response = await _client
+        .from('tailor_requests')
+        .update({'status': status})
+        .eq('id', id)
+        .select()
+        .single();
+    return response;
+  }
+
+  // ==========================================
   // DELIVERY PARTNERS
   // ==========================================
 
@@ -323,6 +345,71 @@ class SupabaseService {
   }
 
   // ==========================================
+  // BANNERS (stored in measurement_templates)
+  // ==========================================
+
+  Future<List<String>> getBanners() async {
+    try {
+      final response = await _client
+          .from('measurement_templates')
+          .select()
+          .eq('name', 'HomeBanners')
+          .eq('category', 'Banner')
+          .limit(1);
+
+      if (response == null || (response as List).isEmpty) {
+        return [
+          'https://plus.unsplash.com/premium_photo-1769290472496-62ffdb7003fb?q=80&w=2070&auto=format&fit=crop',
+          'https://plus.unsplash.com/premium_photo-1768823132446-915e5707a70d?q=80&w=2073&auto=format&fit=crop',
+          'https://plus.unsplash.com/premium_photo-1768823132441-b49d729ae5ca?q=80&w=2070&auto=format&fit=crop',
+          'https://plus.unsplash.com/premium_photo-1768823132559-37639ef3f28a?q=80&w=2070&auto=format&fit=crop',
+        ];
+      }
+
+      final data = response.first as Map<String, dynamic>;
+      final params = data['parameters'];
+      if (params is List) {
+        return List<String>.from(params);
+      }
+      return [];
+    } catch (e) {
+      print('Error getting banners: $e');
+      return [];
+    }
+  }
+
+  Future<void> updateBanners(List<String> bannerUrls) async {
+    try {
+      final response = await _client
+          .from('measurement_templates')
+          .select()
+          .eq('name', 'HomeBanners')
+          .eq('category', 'Banner')
+          .limit(1);
+
+      final payload = {
+        'name': 'HomeBanners',
+        'category': 'Banner',
+        'parameters': bannerUrls,
+        'is_active': true,
+      };
+
+      if (response == null || (response as List).isEmpty) {
+        await _client.from('measurement_templates').insert(payload);
+      } else {
+        final templateId = (response.first as Map<String, dynamic>)['id'];
+        await _client
+            .from('measurement_templates')
+            .update(payload)
+            .eq('id', templateId);
+      }
+    } catch (e) {
+      print('Error updating banners: $e');
+      rethrow;
+    }
+  }
+
+  // ==========================================
   // STORAGE
   // ==========================================
 
@@ -337,5 +424,12 @@ class SupabaseService {
           ),
         );
     return _client.storage.from('products').getPublicUrl(fileName);
+  }
+
+  Future<void> adminUpdateUserPassword(String userId, String newPassword) async {
+    await _client.rpc('admin_update_user_password', params: {
+      'user_id': userId,
+      'new_password': newPassword,
+    });
   }
 }
