@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../services/supabase_service.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -44,7 +43,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Future<void> _loadOrders() async {
     setState(() => _isLoading = true);
     try {
-      final data = await SupabaseService().getOrders();
+      // final data = await SupabaseService().getOrders();
+      final data = <Map<String, dynamic>>[];
       setState(() {
         _allOrders = data;
         _isLoading = false;
@@ -71,6 +71,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             if (loadingTailors) {
+              /*
               SupabaseService().getTailors().then((data) {
                 setDialogState(() {
                   tailors = data;
@@ -84,47 +85,67 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   SnackBar(content: Text('Failed to load tailors: $e')),
                 );
               });
+              */
+              setDialogState(() {
+                loadingTailors = false;
+              });
             }
 
             return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-              title: Text('Assign Tailor for Order ${order['order_number'] ?? ''}'),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15),
+              ),
+              title: Text(
+                'Assign Tailor for Order ${order['order_number'] ?? ''}',
+              ),
               content: loadingTailors
                   ? const SizedBox(
                       height: 100,
-                      child: Center(child: CircularProgressIndicator(color: Color(0xFF6A1B9A))),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF6A1B9A),
+                        ),
+                      ),
                     )
                   : tailors.isEmpty
-                      ? const Text('No tailors available.')
-                      : SizedBox(
-                          width: 400,
-                          height: 300,
-                          child: ListView.builder(
-                            itemCount: tailors.length,
-                            itemBuilder: (context, index) {
-                              final tailor = tailors[index];
-                              return Card(
-                                margin: const EdgeInsets.symmetric(vertical: 4),
-                                child: ListTile(
-                                  leading: const CircleAvatar(
-                                    backgroundColor: Color(0xFFF3E5F5),
-                                    child: Icon(Icons.person, color: Color(0xFF6A1B9A)),
-                                  ),
-                                  title: Text(tailor['name'] ?? 'Unknown'),
-                                  subtitle: Text(tailor['specialty'] ?? tailor['phone'] ?? ''),
-                                  trailing: const Icon(Icons.chevron_right_rounded),
-                                  onTap: () {
-                                    Navigator.pop(context, tailor);
-                                  },
+                  ? const Text('No tailors available.')
+                  : SizedBox(
+                      width: 400,
+                      height: 300,
+                      child: ListView.builder(
+                        itemCount: tailors.length,
+                        itemBuilder: (context, index) {
+                          final tailor = tailors[index];
+                          return Card(
+                            margin: const EdgeInsets.symmetric(vertical: 4),
+                            child: ListTile(
+                              leading: const CircleAvatar(
+                                backgroundColor: Color(0xFFF3E5F5),
+                                child: Icon(
+                                  Icons.person,
+                                  color: Color(0xFF6A1B9A),
                                 ),
-                              );
-                            },
-                          ),
-                        ),
+                              ),
+                              title: Text(tailor['name'] ?? 'Unknown'),
+                              subtitle: Text(
+                                tailor['specialty'] ?? tailor['phone'] ?? '',
+                              ),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () {
+                                Navigator.pop(context, tailor);
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(color: Colors.grey),
+                  ),
                 ),
               ],
             );
@@ -137,17 +158,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
       setState(() => _isLoading = true);
       try {
         final orderId = order['id'].toString();
-        final tailorId = selectedTailor['id'].toString();
+        // final tailorId = selectedTailor['id'].toString();
 
+        /*
         await SupabaseService().updateOrder(orderId, {
           'tailor_id': tailorId,
           'status': 'Assigned',
         });
+        */
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Assigned ${selectedTailor['name']} to order ${order['order_number']}'),
+              content: Text(
+                'Assigned ${selectedTailor['name']} to order ${order['order_number']}',
+              ),
               backgroundColor: Colors.green,
               behavior: SnackBarBehavior.floating,
             ),
@@ -186,19 +211,29 @@ class _OrdersScreenState extends State<OrdersScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
           title: Text('Update Status for Order ${order['order_number'] ?? ''}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Select new order status:', style: TextStyle(fontSize: 14)),
+              const Text(
+                'Select new order status:',
+                style: TextStyle(fontSize: 14),
+              ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 value: selectedStatus,
                 decoration: InputDecoration(
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                 ),
                 items: statuses.map((status) {
                   return DropdownMenuItem<String>(
@@ -222,7 +257,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF6A1B9A),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
               child: const Text('Update'),
             ),
@@ -235,14 +272,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
       setState(() => _isLoading = true);
       try {
         final orderId = order['id'].toString();
+        /*
         await SupabaseService().updateOrder(orderId, {
           'status': result,
         });
+        */
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Updated order ${order['order_number']} status to $result'),
+              content: Text(
+                'Updated order ${order['order_number']} status to $result',
+              ),
               backgroundColor: Colors.green,
               behavior: SnackBarBehavior.floating,
             ),
@@ -270,7 +311,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
     List<Map<String, dynamic>> filteredOrders = _allOrders.where((order) {
       final dbStatus = order['status']?.toString().toLowerCase() ?? 'new';
       final isNewFilter = _selectedFilter == 'New';
-      final statusMatch = _selectedFilter == 'All' ||
+      final statusMatch =
+          _selectedFilter == 'All' ||
           (isNewFilter
               ? (dbStatus == 'new' || dbStatus == 'pending')
               : dbStatus == _selectedFilter.toLowerCase());
@@ -282,7 +324,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       final orderNumber = order['order_number']?.toString().toLowerCase() ?? '';
       final itemDetails = order['item_details']?.toString().toLowerCase() ?? '';
 
-      final searchMatch = _searchQuery.isEmpty ||
+      final searchMatch =
+          _searchQuery.isEmpty ||
           customerName.contains(_searchQuery) ||
           orderNumber.contains(_searchQuery) ||
           itemDetails.contains(_searchQuery);
@@ -357,8 +400,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
             SizedBox(
               width: MediaQuery.of(context).size.width < 1100
                   ? (MediaQuery.of(context).size.width < 600
-                      ? double.infinity
-                      : 400)
+                        ? double.infinity
+                        : 400)
                   : 600,
               height: 45,
               child: ListView.builder(
@@ -446,113 +489,114 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   ? const Center(
                       child: Padding(
                         padding: EdgeInsets.all(50.0),
-                        child:
-                            CircularProgressIndicator(color: Color(0xFF6A1B9A)),
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF6A1B9A),
+                        ),
                       ),
                     )
                   : filteredOrders.isEmpty
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(50.0),
-                            child: Text('No orders found.'),
-                          ),
-                        )
-                      : LayoutBuilder(
-                          builder: (context, constraints) {
-                            return SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minWidth: constraints.maxWidth,
-                                ),
-                                child: DataTable(
-                                  headingRowHeight: 56,
-                                  dataRowHeight: 72,
-                                  horizontalMargin: 24,
-                                  columnSpacing: 24,
-                                  headingRowColor: MaterialStateProperty.all(
-                                    Colors.grey[50],
-                                  ),
-                                  columns: const [
-                                    DataColumn(
-                                      label: Text(
-                                        'ORDER INFO',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'CUSTOMER',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'ITEM DETAILS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'ASSIGNED TAILOR',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'STATUS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'AMOUNT',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'ACTIONS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  rows: filteredOrders
-                                      .map((order) => _buildOrderRow(order))
-                                      .toList(),
-                                ),
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(50.0),
+                        child: Text('No orders found.'),
+                      ),
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        return SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minWidth: constraints.maxWidth,
+                            ),
+                            child: DataTable(
+                              headingRowHeight: 56,
+                              dataRowHeight: 72,
+                              horizontalMargin: 24,
+                              columnSpacing: 24,
+                              headingRowColor: MaterialStateProperty.all(
+                                Colors.grey[50],
                               ),
-                            );
-                          },
-                        ),
+                              columns: const [
+                                DataColumn(
+                                  label: Text(
+                                    'ORDER INFO',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    'CUSTOMER',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    'ITEM DETAILS',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    'ASSIGNED TAILOR',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    'STATUS',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    'AMOUNT',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    'ACTIONS',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              rows: filteredOrders
+                                  .map((order) => _buildOrderRow(order))
+                                  .toList(),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
               // Pagination Placeholder
               Padding(
                 padding: const EdgeInsets.all(20),
@@ -753,7 +797,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   onTap: () => _showAssignTailorDialog(order),
                   borderRadius: BorderRadius.circular(4),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 8.0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4.0,
+                      vertical: 8.0,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -798,17 +845,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(Icons.arrow_drop_down_rounded, color: statusColor, size: 16),
+                  Icon(
+                    Icons.arrow_drop_down_rounded,
+                    color: statusColor,
+                    size: 16,
+                  ),
                 ],
               ),
             ),
           ),
         ),
         DataCell(
-          Text(
-            '₹$amount',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
+          Text('₹$amount', style: const TextStyle(fontWeight: FontWeight.bold)),
         ),
         DataCell(
           Row(

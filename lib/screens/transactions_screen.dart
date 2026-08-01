@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../services/supabase_service.dart';
 
 class TransactionsScreen extends StatefulWidget {
   const TransactionsScreen({super.key});
@@ -21,7 +20,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Future<void> _loadTransactions() async {
     setState(() => _isLoading = true);
     try {
-      final data = await SupabaseService().getTransactions();
+      // final data = await SupabaseService().getTransactions();
+      final data = <Map<String, dynamic>>[];
       setState(() {
         _transactions = data;
         _isLoading = false;
@@ -136,103 +136,104 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   ? const Center(
                       child: Padding(
                         padding: EdgeInsets.all(50.0),
-                        child:
-                            CircularProgressIndicator(color: Color(0xFF6A1B9A)),
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF6A1B9A),
+                        ),
                       ),
                     )
                   : _transactions.isEmpty
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(50.0),
-                            child: Text('No transactions recorded.'),
-                          ),
-                        )
-                      : LayoutBuilder(
-                          builder: (context, constraints) {
-                            return SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minWidth: constraints.maxWidth,
-                                ),
-                                child: DataTable(
-                                  headingRowHeight: 56,
-                                  dataRowHeight: 64,
-                                  horizontalMargin: 24,
-                                  columnSpacing: 24,
-                                  headingRowColor: MaterialStateProperty.all(
-                                    Colors.grey[50],
-                                  ),
-                                  columns: const [
-                                    DataColumn(
-                                      label: Text(
-                                        'DATE & TIME',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'TRANSACTION DETAILS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'CUSTOMER',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'METHOD',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'STATUS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'AMOUNT',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  rows: _transactions
-                                      .map((txn) => _buildTxnRow(txn))
-                                      .toList(),
-                                ),
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(50.0),
+                        child: Text('No transactions recorded.'),
+                      ),
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        return SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minWidth: constraints.maxWidth,
+                            ),
+                            child: DataTable(
+                              headingRowHeight: 56,
+                              dataRowHeight: 64,
+                              horizontalMargin: 24,
+                              columnSpacing: 24,
+                              headingRowColor: MaterialStateProperty.all(
+                                Colors.grey[50],
                               ),
-                            );
-                          },
-                        ),
+                              columns: const [
+                                DataColumn(
+                                  label: Text(
+                                    'DATE & TIME',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    'TRANSACTION DETAILS',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    'CUSTOMER',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    'METHOD',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    'STATUS',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                                DataColumn(
+                                  label: Text(
+                                    'AMOUNT',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              rows: _transactions
+                                  .map((txn) => _buildTxnRow(txn))
+                                  .toList(),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
             ],
           ),
         ),
@@ -320,11 +321,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         DataCell(
           Row(
             children: [
-              Icon(
-                _getPaymentIcon(method),
-                size: 16,
-                color: Colors.grey[600],
-              ),
+              Icon(_getPaymentIcon(method), size: 16, color: Colors.grey[600]),
               const SizedBox(width: 8),
               Text(method, style: const TextStyle(fontSize: 13)),
             ],

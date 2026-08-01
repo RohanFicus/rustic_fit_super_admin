@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../services/supabase_service.dart';
 
 class MeasurementsScreen extends StatefulWidget {
   const MeasurementsScreen({super.key});
@@ -21,9 +20,12 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
   Future<void> _loadTemplates() async {
     setState(() => _isLoading = true);
     try {
-      final data = await SupabaseService().getMeasurementTemplates();
+      // final data = await SupabaseService().getMeasurementTemplates();
+      final data = <Map<String, dynamic>>[];
       setState(() {
-        _measurementTemplates = data.where((t) => t['category'] != 'Banner').toList();
+        _measurementTemplates = data
+            .where((t) => t['category'] != 'Banner')
+            .toList();
         _isLoading = false;
       });
     } catch (e) {
@@ -39,12 +41,14 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
   }
 
   Future<void> _toggleTemplateActive(
-      Map<String, dynamic> template, bool value) async {
+    Map<String, dynamic> template,
+    bool value,
+  ) async {
     try {
-      await SupabaseService().updateMeasurementTemplate(
-          template['id'].toString(), {
-        'is_active': value,
-      });
+      // await SupabaseService().updateMeasurementTemplate(
+      //     template['id'].toString(), {
+      //   'is_active': value,
+      // });
       _loadTemplates();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -63,16 +67,18 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Delete Template?'),
         content: const Text(
-            'This will remove this measurement template permanently.'),
+          'This will remove this measurement template permanently.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () async {
               try {
-                await SupabaseService()
-                    .deleteMeasurementTemplate(template['id'].toString());
+                // await SupabaseService()
+                //     .deleteMeasurementTemplate(template['id'].toString());
                 _loadTemplates();
                 if (mounted) Navigator.pop(context);
               } catch (e) {
@@ -86,7 +92,9 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
               }
             },
             style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red, foregroundColor: Colors.white),
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -154,32 +162,31 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                 ),
               )
             : _measurementTemplates.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(50.0),
-                      child: Text('No measurement templates found.'),
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(50.0),
+                  child: Text('No measurement templates found.'),
+                ),
+              )
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  final isMobile = constraints.maxWidth < 600;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 400,
+                      mainAxisExtent: isMobile ? 320 : 360,
+                      crossAxisSpacing: 20,
+                      mainAxisSpacing: 20,
                     ),
-                  )
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isMobile = constraints.maxWidth < 600;
-                      return GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 400,
-                          mainAxisExtent: isMobile ? 320 : 360,
-                          crossAxisSpacing: 20,
-                          mainAxisSpacing: 20,
-                        ),
-                        itemCount: _measurementTemplates.length,
-                        itemBuilder: (context, index) {
-                          return _buildTemplateCard(
-                              _measurementTemplates[index]);
-                        },
-                      );
+                    itemCount: _measurementTemplates.length,
+                    itemBuilder: (context, index) {
+                      return _buildTemplateCard(_measurementTemplates[index]);
                     },
-                  ),
+                  );
+                },
+              ),
       ],
     );
   }
@@ -227,7 +234,9 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                   Text(
                     template['name'] ?? '',
                     style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 16),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                 ],
               ),
@@ -246,8 +255,10 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                   ),
                   const PopupMenuItem(
                     value: 'delete',
-                    child: Text('Delete Template',
-                        style: TextStyle(color: Colors.red)),
+                    child: Text(
+                      'Delete Template',
+                      style: TextStyle(color: Colors.red),
+                    ),
                   ),
                 ],
                 icon: const Icon(Icons.more_vert, color: Colors.grey),
@@ -263,8 +274,10 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                 final name = param['name'] ?? '';
                 final isRequired = param['required'] == true;
                 return Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: isRequired
                         ? const Color(0xFF6A1B9A).withOpacity(0.06)
@@ -297,7 +310,7 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                           '*',
                           style: TextStyle(color: Colors.red, fontSize: 12),
                         ),
-                      ]
+                      ],
                     ],
                   ),
                 );
@@ -416,9 +429,10 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                                   children: [
                                     Expanded(
                                       child: _buildField(
-                                          'Template Name',
-                                          'e.g. Men\'s Suit',
-                                          nameController),
+                                        'Template Name',
+                                        'e.g. Men\'s Suit',
+                                        nameController,
+                                      ),
                                     ),
                                     const SizedBox(width: 16),
                                     Expanded(
@@ -449,9 +463,11 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                                   final idx = entry.key;
                                   final param = entry.value;
                                   final ctrlName = TextEditingController(
-                                      text: param['name'] ?? '');
+                                    text: param['name'] ?? '',
+                                  );
                                   final ctrlUnit = TextEditingController(
-                                      text: param['unit'] ?? 'Inches');
+                                    text: param['unit'] ?? 'Inches',
+                                  );
 
                                   ctrlName.addListener(() {
                                     param['name'] = ctrlName.text;
@@ -461,8 +477,7 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                                   });
 
                                   return Padding(
-                                    padding:
-                                        const EdgeInsets.only(bottom: 8.0),
+                                    padding: const EdgeInsets.only(bottom: 8.0),
                                     child: Row(
                                       children: [
                                         Expanded(
@@ -475,8 +490,9 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                                               filled: true,
                                               fillColor: Colors.grey[50],
                                               border: OutlineInputBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(8)),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -490,8 +506,9 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                                               filled: true,
                                               fillColor: Colors.grey[50],
                                               border: OutlineInputBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(8)),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -504,8 +521,10 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                                           },
                                           activeColor: const Color(0xFF6A1B9A),
                                         ),
-                                        const Text('Req',
-                                            style: TextStyle(fontSize: 12)),
+                                        const Text(
+                                          'Req',
+                                          style: TextStyle(fontSize: 12),
+                                        ),
                                         IconButton(
                                           onPressed: () {
                                             setDialogState(() {
@@ -513,10 +532,10 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                                             });
                                           },
                                           icon: const Icon(
-                                              Icons
-                                                  .remove_circle_outline_rounded,
-                                              color: Colors.redAccent,
-                                              size: 20),
+                                            Icons.remove_circle_outline_rounded,
+                                            color: Colors.redAccent,
+                                            size: 20,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -536,7 +555,8 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                                   icon: const Icon(Icons.add_circle_outline),
                                   label: const Text('Add Parameter'),
                                   style: TextButton.styleFrom(
-                                      foregroundColor: const Color(0xFF6A1B9A)),
+                                    foregroundColor: const Color(0xFF6A1B9A),
+                                  ),
                                 ),
                                 const SizedBox(height: 32),
                                 Row(
@@ -546,8 +566,9 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                                       onPressed: () => Navigator.pop(context),
                                       child: Text(
                                         'Cancel',
-                                        style:
-                                            TextStyle(color: Colors.grey[600]),
+                                        style: TextStyle(
+                                          color: Colors.grey[600],
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 16),
@@ -560,31 +581,35 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                                             'parameters': tempParams,
                                             'is_active': isEditing
                                                 ? (template['is_active'] ??
-                                                    true)
+                                                      true)
                                                 : true,
                                           };
 
                                           try {
                                             if (isEditing) {
+                                              /*
                                               await SupabaseService()
                                                   .updateMeasurementTemplate(
                                                       template['id'].toString(),
                                                       payload);
+                                              */
                                             } else {
-                                              await SupabaseService()
-                                                  .createMeasurementTemplate(
-                                                      payload);
+                                              // await SupabaseService()
+                                              //     .createMeasurementTemplate(
+                                              //         payload);
                                             }
                                             _loadTemplates();
                                             if (mounted) {
                                               Navigator.pop(context);
                                             }
                                           } catch (e) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
                                               SnackBar(
                                                 content: Text(
-                                                    'Failed to save template: $e'),
+                                                  'Failed to save template: $e',
+                                                ),
                                                 backgroundColor:
                                                     Colors.redAccent,
                                                 behavior:
@@ -595,14 +620,19 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                                         }
                                       },
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            const Color(0xFF6A1B9A),
+                                        backgroundColor: const Color(
+                                          0xFF6A1B9A,
+                                        ),
                                         foregroundColor: Colors.white,
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 32, vertical: 16),
+                                          horizontal: 32,
+                                          vertical: 16,
+                                        ),
                                         shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(12)),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
                                       ),
                                       child: const Text('Save Template'),
                                     ),
@@ -625,15 +655,21 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
   }
 
   Widget _buildField(
-      String label, String hint, TextEditingController controller) {
+    String label,
+    String hint,
+    TextEditingController controller,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF333333))),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF333333),
+          ),
+        ),
         const SizedBox(height: 8),
         TextField(
           controller: controller,
@@ -643,11 +679,13 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
             fillColor: Colors.grey[50],
             contentPadding: const EdgeInsets.all(16),
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey[200]!)),
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[200]!),
+            ),
             enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey[200]!)),
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[200]!),
+            ),
           ),
         ),
       ],
@@ -655,32 +693,43 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
   }
 
   Widget _buildDropdown(
-      String label, String selected, ValueChanged<String?> onChanged) {
+    String label,
+    String selected,
+    ValueChanged<String?> onChanged,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF333333))),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF333333),
+          ),
+        ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           decoration: InputDecoration(
             filled: true,
             fillColor: Colors.grey[50],
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey[200]!)),
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[200]!),
+            ),
             enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: Colors.grey[200]!)),
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[200]!),
+            ),
           ),
           value: selected,
           items: ['Men\'s Wear', 'Women\'s Wear', 'Wedding Collection']
-              .map((e) => DropdownMenuItem(
+              .map(
+                (e) => DropdownMenuItem(
                   value: e,
-                  child: Text(e, style: const TextStyle(fontSize: 14))))
+                  child: Text(e, style: const TextStyle(fontSize: 14)),
+                ),
+              )
               .toList(),
           onChanged: onChanged,
         ),

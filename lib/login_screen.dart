@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+// import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'dashboard_screen.dart';
 import 'services/supabase_service.dart';
+import 'services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -15,9 +17,9 @@ class _LoginScreenState extends State<LoginScreen>
     with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController(
-    text: 'akashficus@gmail.com',
+    text: 'superadmin@rusticfit.com',
   );
-  final _passwordController = TextEditingController(text: 'RootFIcus@2026');
+  final _passwordController = TextEditingController(text: 'rusticfit@2026!');
   bool _isPasswordVisible = false;
   bool _rememberMe = false;
   bool _isLoading = false;
@@ -63,7 +65,7 @@ class _LoginScreenState extends State<LoginScreen>
       setState(() => _isLoading = true);
 
       try {
-        await SupabaseService().signIn(
+        await AuthService().login(
           _usernameController.text.trim(),
           _passwordController.text,
         );
@@ -83,8 +85,8 @@ class _LoginScreenState extends State<LoginScreen>
           );
         }
       } catch (e) {
-        // Fallback: If login fails for the default Super Admin credentials,
-        // automatically sign up the user in Supabase Auth and attempt sign-in again.
+        // Supabase fallback commented out as we are moving to custom API
+        /*
         if (_usernameController.text.trim() == 'akashficus@gmail.com' &&
             _passwordController.text == 'RootFIcus@2026') {
           try {
@@ -115,6 +117,7 @@ class _LoginScreenState extends State<LoginScreen>
             // If fallback registration fails, show the original login error
           }
         }
+        */
 
         if (mounted) {
           setState(() => _isLoading = false);

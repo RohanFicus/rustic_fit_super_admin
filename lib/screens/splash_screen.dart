@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../login_screen.dart';
-import '../dashboard_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -37,8 +36,9 @@ class _SplashScreenState extends State<SplashScreen>
     // Navigate after a delay
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) {
-        final session = Supabase.instance.client.auth.currentSession;
-        final nextWidget = session != null ? const DashboardScreen() : const LoginScreen();
+        // final session = Supabase.instance.client.auth.currentSession;
+        // final nextWidget = session != null ? const DashboardScreen() : const LoginScreen();
+        const nextWidget = LoginScreen();
 
         Navigator.of(context).pushReplacement(
           PageRouteBuilder(

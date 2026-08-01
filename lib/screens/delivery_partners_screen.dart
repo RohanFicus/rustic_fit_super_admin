@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../services/supabase_service.dart';
 
 class DeliveryPartnersScreen extends StatefulWidget {
   const DeliveryPartnersScreen({super.key});
@@ -21,7 +20,8 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
   Future<void> _loadPartners() async {
     setState(() => _isLoading = true);
     try {
-      final data = await SupabaseService().getDeliveryPartners();
+      // final data = await SupabaseService().getDeliveryPartners();
+      final data = <Map<String, dynamic>>[];
       setState(() {
         _partners = data;
         _isLoading = false;
@@ -42,9 +42,9 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
     final currentStatus = partner['status']?.toString() ?? 'On Duty';
     final newStatus = currentStatus == 'On Duty' ? 'Off Duty' : 'On Duty';
     try {
-      await SupabaseService().updateDeliveryPartner(partner['id'].toString(), {
-        'status': newStatus,
-      });
+      // await SupabaseService().updateDeliveryPartner(partner['id'].toString(), {
+      //   'status': newStatus,
+      // });
       _loadPartners();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -58,11 +58,13 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
   }
 
   Future<void> _toggleBlockedStatus(
-      Map<String, dynamic> partner, bool isBlocked) async {
+    Map<String, dynamic> partner,
+    bool isBlocked,
+  ) async {
     try {
-      await SupabaseService().updateDeliveryPartner(partner['id'].toString(), {
-        'is_blocked': isBlocked,
-      });
+      // await SupabaseService().updateDeliveryPartner(partner['id'].toString(), {
+      //   'is_blocked': isBlocked,
+      // });
       _loadPartners();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -81,7 +83,8 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Remove Partner?'),
         content: Text(
-            'Are you sure you want to remove delivery partner "${partner['name']}"? This action cannot be undone.'),
+          'Are you sure you want to remove delivery partner "${partner['name']}"? This action cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -90,8 +93,8 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
           ElevatedButton(
             onPressed: () async {
               try {
-                await SupabaseService()
-                    .deleteDeliveryPartner(partner['id'].toString());
+                // await SupabaseService()
+                //     .deleteDeliveryPartner(partner['id'].toString());
                 _loadPartners();
                 if (mounted) Navigator.pop(context);
               } catch (e) {
@@ -175,31 +178,31 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                 ),
               )
             : _partners.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(50.0),
-                      child: Text('No delivery partners found.'),
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(50.0),
+                  child: Text('No delivery partners found.'),
+                ),
+              )
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  final isMobile = constraints.maxWidth < 600;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 450,
+                      mainAxisExtent: isMobile ? 220 : 260,
+                      crossAxisSpacing: 16,
+                      mainAxisSpacing: 16,
                     ),
-                  )
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isMobile = constraints.maxWidth < 600;
-                      return GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 450,
-                          mainAxisExtent: isMobile ? 220 : 260,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
-                        ),
-                        itemCount: _partners.length,
-                        itemBuilder: (context, index) {
-                          return _buildPartnerCard(_partners[index]);
-                        },
-                      );
+                    itemCount: _partners.length,
+                    itemBuilder: (context, index) {
+                      return _buildPartnerCard(_partners[index]);
                     },
-                  ),
+                  );
+                },
+              ),
       ],
     );
   }
@@ -232,7 +235,9 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
             children: [
               CircleAvatar(
                 radius: isMobile ? 20 : 24,
-                backgroundColor: isBlocked ? Colors.red[50] : const Color(0xFFF3E5F5),
+                backgroundColor: isBlocked
+                    ? Colors.red[50]
+                    : const Color(0xFFF3E5F5),
                 child: Text(
                   partner['name'] != null ? partner['name'][0] : 'D',
                   style: TextStyle(
@@ -258,8 +263,9 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                     Text(
                       partner['vehicle'] ?? 'Delivery Executive',
                       style: TextStyle(
-                          color: Colors.grey[600],
-                          fontSize: isMobile ? 11 : 12),
+                        color: Colors.grey[600],
+                        fontSize: isMobile ? 11 : 12,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -283,11 +289,16 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                   ),
                   PopupMenuItem(
                     value: 'toggle_block',
-                    child: Text(isBlocked ? 'Unblock Partner' : 'Block Partner'),
+                    child: Text(
+                      isBlocked ? 'Unblock Partner' : 'Block Partner',
+                    ),
                   ),
                   const PopupMenuItem(
                     value: 'delete',
-                    child: Text('Delete Partner', style: TextStyle(color: Colors.red)),
+                    child: Text(
+                      'Delete Partner',
+                      style: TextStyle(color: Colors.red),
+                    ),
                   ),
                 ],
                 icon: const Icon(Icons.more_vert, color: Colors.grey),
@@ -309,7 +320,13 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                 children: [
                   const Icon(Icons.star, color: Colors.amber, size: 16),
                   const SizedBox(width: 4),
-                  Text(rating, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  Text(
+                    rating,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -329,7 +346,9 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                   child: Text(
                     'Details',
                     style: TextStyle(
-                        fontSize: isMobile ? 11 : 12, color: Colors.black87),
+                      fontSize: isMobile ? 11 : 12,
+                      color: Colors.black87,
+                    ),
                   ),
                 ),
               ),
@@ -342,7 +361,9 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                     backgroundColor: isOnDuty
                         ? Colors.red[50]
                         : const Color(0xFF6A1B9A).withOpacity(0.1),
-                    foregroundColor: isOnDuty ? Colors.red : const Color(0xFF6A1B9A),
+                    foregroundColor: isOnDuty
+                        ? Colors.red
+                        : const Color(0xFF6A1B9A),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -351,8 +372,9 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                   child: Text(
                     isOnDuty ? 'Off Duty' : 'On Duty',
                     style: TextStyle(
-                        fontSize: isMobile ? 11 : 12,
-                        fontWeight: FontWeight.bold),
+                      fontSize: isMobile ? 11 : 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -363,7 +385,10 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
     );
   }
 
-  void _showPartnerDetailsDialog(BuildContext context, Map<String, dynamic> partner) {
+  void _showPartnerDetailsDialog(
+    BuildContext context,
+    Map<String, dynamic> partner,
+  ) {
     bool isBlocked = partner['is_blocked'] ?? false;
     showGeneralDialog(
       context: context,
@@ -387,13 +412,17 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                   children: [
                     CircleAvatar(
                       radius: 40,
-                      backgroundColor: isBlocked ? Colors.red[50] : const Color(0xFFF3E5F5),
+                      backgroundColor: isBlocked
+                          ? Colors.red[50]
+                          : const Color(0xFFF3E5F5),
                       child: Text(
                         partner['name'] != null ? partner['name'][0] : 'D',
                         style: TextStyle(
                           fontSize: 30,
                           fontWeight: FontWeight.bold,
-                          color: isBlocked ? Colors.red : const Color(0xFF6A1B9A),
+                          color: isBlocked
+                              ? Colors.red
+                              : const Color(0xFF6A1B9A),
                         ),
                       ),
                     ),
@@ -414,10 +443,21 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                       ),
                       child: Column(
                         children: [
-                          _detailRow(Icons.phone, 'Contact', partner['phone'] ?? 'N/A'),
-                          _detailRow(Icons.location_on, 'Address', partner['address'] ?? 'N/A'),
-                          _detailRow(Icons.directions_car, 'Vehicle',
-                              '${partner['vehicle'] ?? 'N/A'} (${partner['number_plate'] ?? 'N/A'})'),
+                          _detailRow(
+                            Icons.phone,
+                            'Contact',
+                            partner['phone'] ?? 'N/A',
+                          ),
+                          _detailRow(
+                            Icons.location_on,
+                            'Address',
+                            partner['address'] ?? 'N/A',
+                          ),
+                          _detailRow(
+                            Icons.directions_car,
+                            'Vehicle',
+                            '${partner['vehicle'] ?? 'N/A'} (${partner['number_plate'] ?? 'N/A'})',
+                          ),
                         ],
                       ),
                     ),
@@ -552,28 +592,62 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                         padding: const EdgeInsets.all(24),
                         child: Column(
                           children: [
-                            _buildDialogField(Icons.person, 'Partner Name', 'e.g. Suresh Kumar', nameController),
+                            _buildDialogField(
+                              Icons.person,
+                              'Partner Name',
+                              'e.g. Suresh Kumar',
+                              nameController,
+                            ),
                             const SizedBox(height: 16),
-                            _buildDialogField(Icons.phone, 'Phone Number', '+91 XXXXX XXXXX', phoneController),
+                            _buildDialogField(
+                              Icons.phone,
+                              'Phone Number',
+                              '+91 XXXXX XXXXX',
+                              phoneController,
+                            ),
                             const SizedBox(height: 16),
-                            _buildDialogField(Icons.location_on, 'Home Address', 'Full Address details', addressController),
+                            _buildDialogField(
+                              Icons.location_on,
+                              'Home Address',
+                              'Full Address details',
+                              addressController,
+                            ),
                             const SizedBox(height: 16),
                             Row(
                               children: [
                                 Expanded(
                                   child: _buildDialogField(
-                                      Icons.directions_bike, 'Vehicle', 'e.g. Bike', vehicleController),
+                                    Icons.directions_bike,
+                                    'Vehicle',
+                                    'e.g. Bike',
+                                    vehicleController,
+                                  ),
                                 ),
                                 const SizedBox(width: 16),
                                 Expanded(
-                                  child: _buildDialogField(Icons.badge, 'Reg No.', 'DL XX XXXX', regController),
+                                  child: _buildDialogField(
+                                    Icons.badge,
+                                    'Reg No.',
+                                    'DL XX XXXX',
+                                    regController,
+                                  ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 16),
-                            _buildDialogField(Icons.alternate_email_rounded, 'Email Address (Credentials)', 'partner@example.com', emailController),
+                            _buildDialogField(
+                              Icons.alternate_email_rounded,
+                              'Email Address (Credentials)',
+                              'partner@example.com',
+                              emailController,
+                            ),
                             const SizedBox(height: 16),
-                            _buildDialogField(Icons.lock_outline_rounded, 'Password (Credentials)', '••••••••', passwordController),
+                            _buildDialogField(
+                              Icons.lock_outline_rounded,
+                              'Password (Credentials)',
+                              '••••••••',
+                              passwordController,
+                            ),
                             const SizedBox(height: 24),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
@@ -592,6 +666,7 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                                         emailController.text.isNotEmpty &&
                                         passwordController.text.isNotEmpty) {
                                       try {
+                                        /*
                                         // 1. Register credentials in Supabase Auth
                                         final uid = await SupabaseService()
                                             .registerUserCredentials(
@@ -613,25 +688,30 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                                         };
                                         await SupabaseService()
                                             .createDeliveryPartner(payload);
+                                        */
                                         _loadPartners();
                                         if (mounted) Navigator.pop(context);
                                       } catch (e) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           SnackBar(
                                             content: Text(
-                                                'Failed to register partner credentials: $e'),
+                                              'Failed to register partner credentials: $e',
+                                            ),
                                             backgroundColor: Colors.redAccent,
                                             behavior: SnackBarBehavior.floating,
                                           ),
                                         );
                                       }
                                     } else {
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
                                         const SnackBar(
                                           content: Text(
-                                              'Name, Email and Password are required.'),
+                                            'Name, Email and Password are required.',
+                                          ),
                                           backgroundColor: Colors.orangeAccent,
                                           behavior: SnackBarBehavior.floating,
                                         ),
@@ -651,7 +731,9 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
                                   ),
                                   child: const Text(
                                     'Add Partner',
-                                    style: TextStyle(fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -670,7 +752,12 @@ class _DeliveryPartnersScreenState extends State<DeliveryPartnersScreen> {
     );
   }
 
-  Widget _buildDialogField(IconData icon, String label, String hint, TextEditingController ctrl) {
+  Widget _buildDialogField(
+    IconData icon,
+    String label,
+    String hint,
+    TextEditingController ctrl,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

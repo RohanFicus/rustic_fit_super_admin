@@ -1,0 +1,19 @@
+- [x] Add `http` dependency to `pubspec.yaml`
+- [x] Comment out Supabase initialization in `main.dart`
+- [x] Create `lib/services/auth_service.dart`
+- [x] Comment out `lib/services/supabase_service.dart` methods
+- [x] Update `lib/screens/splash_screen.dart`
+- [x] Update `lib/login_screen.dart`
+- [x] Comment out Supabase calls in feature screens
+    - [x] `lib/screens/banners_screen.dart`
+    - [x] `lib/screens/locations_screen.dart`
+    - [x] `lib/screens/tailors_screen.dart`
+    - [x] `lib/screens/delivery_partners_screen.dart`
+    - [x] `lib/screens/categories_screen.dart`
+    - [x] `lib/screens/measurements_screen.dart`
+    - [x] `lib/screens/products_screen.dart`
+    - [x] `lib/screens/customers_screen.dart`
+    - [x] `lib/screens/dashboard_overview_screen.dart`
+    - [x] `lib/screens/orders_screen.dart`
+    - [x] `lib/screens/transactions_screen.dart`
+    - [x] `lib/dashboard_screen.dart`

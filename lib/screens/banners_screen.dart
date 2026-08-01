@@ -1,6 +1,6 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../services/supabase_service.dart';
 
 class BannersScreen extends StatefulWidget {
@@ -23,7 +23,8 @@ class _BannersScreenState extends State<BannersScreen> {
   Future<void> _loadBanners() async {
     setState(() => _isLoading = true);
     try {
-      final data = await SupabaseService().getBanners();
+      // final data = await SupabaseService().getBanners();
+      final data = <String>[];
       setState(() {
         _banners = data;
         _isLoading = false;
@@ -47,7 +48,9 @@ class _BannersScreenState extends State<BannersScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Banner?'),
-        content: const Text('Are you sure you want to remove this banner from the home screen slider?'),
+        content: const Text(
+          'Are you sure you want to remove this banner from the home screen slider?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -69,7 +72,7 @@ class _BannersScreenState extends State<BannersScreen> {
       setState(() => _isLoading = true);
       try {
         final updatedList = List<String>.from(_banners)..remove(bannerUrl);
-        await SupabaseService().updateBanners(updatedList);
+        // await SupabaseService().updateBanners(updatedList);
         _loadBanners();
       } catch (e) {
         setState(() => _isLoading = false);
@@ -97,7 +100,9 @@ class _BannersScreenState extends State<BannersScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15),
+              ),
               title: const Text('Add Home Slider Banner'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -113,14 +118,18 @@ class _BannersScreenState extends State<BannersScreen> {
                     decoration: InputDecoration(
                       hintText: 'https://example.com/banner.jpg',
                       labelText: 'Banner Image URL',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       suffixIcon: isUploading
                           ? const SizedBox(
                               width: 20,
                               height: 20,
                               child: Padding(
                                 padding: EdgeInsets.all(12.0),
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               ),
                             )
                           : IconButton(
@@ -135,8 +144,9 @@ class _BannersScreenState extends State<BannersScreen> {
                                   if (image != null) {
                                     setDialogState(() => isUploading = true);
                                     final bytes = await image.readAsBytes();
-                                    final publicUrl = await SupabaseService()
-                                        .uploadProductImage(image.name, bytes);
+                                    // final publicUrl = await SupabaseService()
+                                    //    .uploadProductImage(image.name, bytes);
+                                    const publicUrl = "";
                                     urlController.text = publicUrl;
                                     setDialogState(() => isUploading = false);
                                   }
@@ -160,7 +170,10 @@ class _BannersScreenState extends State<BannersScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(color: Colors.grey),
+                  ),
                 ),
                 ElevatedButton(
                   onPressed: isUploading
@@ -173,7 +186,9 @@ class _BannersScreenState extends State<BannersScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF6A1B9A),
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                   child: const Text('Add Banner'),
                 ),
@@ -187,7 +202,7 @@ class _BannersScreenState extends State<BannersScreen> {
         setState(() => _isLoading = true);
         try {
           final updatedList = List<String>.from(_banners)..add(result);
-          await SupabaseService().updateBanners(updatedList);
+          // await SupabaseService().updateBanners(updatedList);
           _loadBanners();
         } catch (e) {
           setState(() => _isLoading = false);
@@ -264,92 +279,92 @@ class _BannersScreenState extends State<BannersScreen> {
                 ),
               )
             : _banners.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(50.0),
-                      child: Text(
-                        'No banners configured. Defaults are shown on customer app.',
-                        style: TextStyle(color: Colors.grey, fontSize: 16),
-                      ),
-                    ),
-                  )
-                : Expanded(
-                    child: GridView.builder(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: isMobile ? 1 : 2,
-                        crossAxisSpacing: 20,
-                        mainAxisSpacing: 20,
-                        childAspectRatio: 2.2,
-                      ),
-                      itemCount: _banners.length,
-                      itemBuilder: (context, index) {
-                        final bannerUrl = _banners[index];
-                        return Card(
-                          elevation: 2,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: Image.network(
-                                  bannerUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return const Center(
-                                      child: Icon(
-                                        Icons.broken_image_rounded,
-                                        size: 40,
-                                        color: Colors.grey,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                              Positioned(
-                                top: 12,
-                                right: 12,
-                                child: CircleAvatar(
-                                  backgroundColor: Colors.white,
-                                  radius: 18,
-                                  child: IconButton(
-                                    icon: const Icon(
-                                      Icons.delete_outline_rounded,
-                                      color: Colors.red,
-                                      size: 18,
-                                    ),
-                                    onPressed: () => _deleteBanner(bannerUrl),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                bottom: 0,
-                                left: 0,
-                                right: 0,
-                                child: Container(
-                                  color: Colors.black.withOpacity(0.6),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 8,
-                                  ),
-                                  child: Text(
-                                    bannerUrl,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 11,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(50.0),
+                  child: Text(
+                    'No banners configured. Defaults are shown on customer app.',
+                    style: TextStyle(color: Colors.grey, fontSize: 16),
                   ),
+                ),
+              )
+            : Expanded(
+                child: GridView.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: isMobile ? 1 : 2,
+                    crossAxisSpacing: 20,
+                    mainAxisSpacing: 20,
+                    childAspectRatio: 2.2,
+                  ),
+                  itemCount: _banners.length,
+                  itemBuilder: (context, index) {
+                    final bannerUrl = _banners[index];
+                    return Card(
+                      elevation: 2,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: Image.network(
+                              bannerUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return const Center(
+                                  child: Icon(
+                                    Icons.broken_image_rounded,
+                                    size: 40,
+                                    color: Colors.grey,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          Positioned(
+                            top: 12,
+                            right: 12,
+                            child: CircleAvatar(
+                              backgroundColor: Colors.white,
+                              radius: 18,
+                              child: IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: Colors.red,
+                                  size: 18,
+                                ),
+                                onPressed: () => _deleteBanner(bannerUrl),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            child: Container(
+                              color: Colors.black.withOpacity(0.6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              child: Text(
+                                bannerUrl,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 11,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
       ],
     );
   }

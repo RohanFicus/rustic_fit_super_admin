@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../services/supabase_service.dart';
 
 class TailorsScreen extends StatefulWidget {
@@ -25,7 +26,8 @@ class _TailorsScreenState extends State<TailorsScreen> {
   Future<void> _loadRequests() async {
     setState(() => _isRequestsLoading = true);
     try {
-      final data = await SupabaseService().getTailorRequests();
+      // final data = await SupabaseService().getTailorRequests();
+      final data = <Map<String, dynamic>>[];
       setState(() {
         _requests = data.where((r) => r['status'] == 'pending').toList();
         _isRequestsLoading = false;
@@ -45,7 +47,8 @@ class _TailorsScreenState extends State<TailorsScreen> {
   Future<void> _loadTailors() async {
     setState(() => _isLoading = true);
     try {
-      final data = await SupabaseService().getTailors();
+      // final data = await SupabaseService().getTailors();
+      final data = <Map<String, dynamic>>[];
       setState(() {
         _tailors = data;
         _isLoading = false;
@@ -66,9 +69,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
     final currentStatus = tailor['status']?.toString() ?? 'Active';
     final newStatus = currentStatus == 'Active' ? 'On Leave' : 'Active';
     try {
-      await SupabaseService().updateTailor(tailor['id'].toString(), {
-        'status': newStatus,
-      });
+      // await SupabaseService().updateTailor(tailor['id'].toString(), {
+      //   'status': newStatus,
+      // });
       _loadTailors();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -87,7 +90,8 @@ class _TailorsScreenState extends State<TailorsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Remove Tailor?'),
         content: Text(
-            'Are you sure you want to remove tailor "${tailor['name']}"? This action cannot be undone.'),
+          'Are you sure you want to remove tailor "${tailor['name']}"? This action cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -96,7 +100,7 @@ class _TailorsScreenState extends State<TailorsScreen> {
           ElevatedButton(
             onPressed: () async {
               try {
-                await SupabaseService().deleteTailor(tailor['id'].toString());
+                // await SupabaseService().deleteTailor(tailor['id'].toString());
                 _loadTailors();
                 if (mounted) Navigator.pop(context);
               } catch (e) {
@@ -182,38 +186,41 @@ class _TailorsScreenState extends State<TailorsScreen> {
         const SizedBox(height: 25),
         _activeTab == 'Active Tailors'
             ? _isLoading
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(50.0),
-                      child: CircularProgressIndicator(color: Color(0xFF6A1B9A)),
-                    ),
-                  )
-                : _tailors.isEmpty
-                    ? const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(50.0),
-                          child: Text('No tailors registered.'),
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(50.0),
+                        child: CircularProgressIndicator(
+                          color: Color(0xFF6A1B9A),
                         ),
-                      )
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          final isMobile = constraints.maxWidth < 600;
-                          return GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 450,
-                              mainAxisExtent: isMobile ? 180 : 240,
-                              crossAxisSpacing: 16,
-                              mainAxisSpacing: 16,
-                            ),
-                            itemCount: _tailors.length,
-                            itemBuilder: (context, index) {
-                              return _buildTailorCard(_tailors[index]);
-                            },
-                          );
-                        },
-                      )
+                      ),
+                    )
+                  : _tailors.isEmpty
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(50.0),
+                        child: Text('No tailors registered.'),
+                      ),
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isMobile = constraints.maxWidth < 600;
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 450,
+                                mainAxisExtent: isMobile ? 180 : 240,
+                                crossAxisSpacing: 16,
+                                mainAxisSpacing: 16,
+                              ),
+                          itemCount: _tailors.length,
+                          itemBuilder: (context, index) {
+                            return _buildTailorCard(_tailors[index]);
+                          },
+                        );
+                      },
+                    )
             : _buildRequestsView(),
       ],
     );
@@ -254,8 +261,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
                   CircleAvatar(
                     radius: isMobile ? 20 : 24,
                     backgroundColor: const Color(0xFFF3E5F5),
-                    backgroundImage:
-                        imageUrl.isNotEmpty ? NetworkImage(imageUrl) : null,
+                    backgroundImage: imageUrl.isNotEmpty
+                        ? NetworkImage(imageUrl)
+                        : null,
                     child: imageUrl.isEmpty
                         ? Text(
                             tailor['name'] != null ? tailor['name'][0] : 'T',
@@ -279,15 +287,16 @@ class _TailorsScreenState extends State<TailorsScreen> {
                         Text(
                           tailor['specialization'] ?? 'General Tailoring',
                           style: TextStyle(
-                              color: Colors.grey[600],
-                              fontSize: isMobile ? 11 : 12),
+                            color: Colors.grey[600],
+                            fontSize: isMobile ? 11 : 12,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
-                   PopupMenuButton<String>(
+                  PopupMenuButton<String>(
                     onSelected: (val) {
                       if (val == 'delete') {
                         _deleteTailor(tailor);
@@ -311,11 +320,15 @@ class _TailorsScreenState extends State<TailorsScreen> {
                       PopupMenuItem(
                         value: 'toggle',
                         child: Text(
-                            isActive ? 'Mark as On Leave' : 'Mark as Active'),
+                          isActive ? 'Mark as On Leave' : 'Mark as Active',
+                        ),
                       ),
                       const PopupMenuItem(
                         value: 'delete',
-                        child: Text('Delete Tailor', style: TextStyle(color: Colors.red)),
+                        child: Text(
+                          'Delete Tailor',
+                          style: TextStyle(color: Colors.red),
+                        ),
                       ),
                     ],
                     icon: const Icon(Icons.more_vert, color: Colors.grey),
@@ -342,7 +355,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
                     child: OutlinedButton(
                       onPressed: () => _showTailorDetailsDialog(tailor),
                       style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(vertical: isMobile ? 8 : 12),
+                        padding: EdgeInsets.symmetric(
+                          vertical: isMobile ? 8 : 12,
+                        ),
                         side: BorderSide(color: Colors.grey[200]!),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
@@ -351,7 +366,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
                       child: Text(
                         'Profile',
                         style: TextStyle(
-                            fontSize: isMobile ? 11 : 12, color: Colors.black87),
+                          fontSize: isMobile ? 11 : 12,
+                          color: Colors.black87,
+                        ),
                       ),
                     ),
                   ),
@@ -360,8 +377,12 @@ class _TailorsScreenState extends State<TailorsScreen> {
                     child: ElevatedButton(
                       onPressed: () => _toggleStatus(tailor),
                       style: ElevatedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(vertical: isMobile ? 8 : 12),
-                        backgroundColor: const Color(0xFF6A1B9A).withOpacity(0.1),
+                        padding: EdgeInsets.symmetric(
+                          vertical: isMobile ? 8 : 12,
+                        ),
+                        backgroundColor: const Color(
+                          0xFF6A1B9A,
+                        ).withOpacity(0.1),
                         foregroundColor: const Color(0xFF6A1B9A),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -371,8 +392,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
                       child: Text(
                         isActive ? 'Leave' : 'Activate',
                         style: TextStyle(
-                            fontSize: isMobile ? 11 : 12,
-                            fontWeight: FontWeight.bold),
+                          fontSize: isMobile ? 11 : 12,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
@@ -408,13 +430,26 @@ class _TailorsScreenState extends State<TailorsScreen> {
     );
   }
 
-  void _showTailorFormDialog(BuildContext context, {Map<String, dynamic>? tailor}) {
+  void _showTailorFormDialog(
+    BuildContext context, {
+    Map<String, dynamic>? tailor,
+  }) {
     final isEditing = tailor != null;
-    final nameController = TextEditingController(text: isEditing ? tailor['name'] : '');
-    final specController = TextEditingController(text: isEditing ? tailor['specialization'] : '');
-    final expController = TextEditingController(text: isEditing ? tailor['experience'] : '');
-    final phoneController = TextEditingController(text: isEditing ? (tailor['phone'] ?? '') : '');
-    final emailController = TextEditingController(text: isEditing ? tailor['email'] : '');
+    final nameController = TextEditingController(
+      text: isEditing ? tailor['name'] : '',
+    );
+    final specController = TextEditingController(
+      text: isEditing ? tailor['specialization'] : '',
+    );
+    final expController = TextEditingController(
+      text: isEditing ? tailor['experience'] : '',
+    );
+    final phoneController = TextEditingController(
+      text: isEditing ? (tailor['phone'] ?? '') : '',
+    );
+    final emailController = TextEditingController(
+      text: isEditing ? tailor['email'] : '',
+    );
     final passwordController = TextEditingController();
 
     showGeneralDialog(
@@ -457,13 +492,17 @@ class _TailorsScreenState extends State<TailorsScreen> {
                       child: Row(
                         children: [
                           Icon(
-                            isEditing ? Icons.edit_note_rounded : Icons.person_add_rounded,
+                            isEditing
+                                ? Icons.edit_note_rounded
+                                : Icons.person_add_rounded,
                             color: Colors.white,
                             size: 28,
                           ),
                           const SizedBox(width: 16),
                           Text(
-                            isEditing ? 'Edit Tailor Profile' : 'Add New Tailor',
+                            isEditing
+                                ? 'Edit Tailor Profile'
+                                : 'Add New Tailor',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 20,
@@ -546,8 +585,10 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                 onPressed: () async {
                                   if (nameController.text.isNotEmpty &&
                                       emailController.text.isNotEmpty &&
-                                      (isEditing || passwordController.text.isNotEmpty)) {
+                                      (isEditing ||
+                                          passwordController.text.isNotEmpty)) {
                                     try {
+                                      /*
                                       if (isEditing) {
                                         // Update Tailor profile
                                         final payload = {
@@ -584,14 +625,29 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                         _loadTailors();
                                         if (mounted) Navigator.pop(context);
                                       }
+                                      */
+                                      _loadTailors();
+                                      if (mounted) Navigator.pop(context);
                                     } catch (e) {
-                                      String errorMessage = 'Failed to save tailor details: $e';
-                                      if (e.toString().contains('over_email_send_rate_limit')) {
-                                        errorMessage = 'Email rate limit reached. Please disable "Confirm Email" in your Supabase Auth providers dashboard.';
-                                      } else if (e.toString().contains('23505') || e.toString().contains('duplicate key')) {
-                                        errorMessage = 'A tailor with this email is already registered.';
+                                      String errorMessage =
+                                          'Failed to save tailor details: $e';
+                                      if (e.toString().contains(
+                                        'over_email_send_rate_limit',
+                                      )) {
+                                        errorMessage =
+                                            'Email rate limit reached. Please disable "Confirm Email" in your Supabase Auth providers dashboard.';
+                                      } else if (e.toString().contains(
+                                            '23505',
+                                          ) ||
+                                          e.toString().contains(
+                                            'duplicate key',
+                                          )) {
+                                        errorMessage =
+                                            'A tailor with this email is already registered.';
                                       }
-                                      ScaffoldMessenger.of(context).showSnackBar(
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
                                         SnackBar(
                                           content: Text(errorMessage),
                                           backgroundColor: Colors.redAccent,
@@ -602,9 +658,11 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                   } else {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                        content: Text(isEditing
-                                            ? 'Name and Email are required.'
-                                            : 'Name, Email and Password are required.'),
+                                        content: Text(
+                                          isEditing
+                                              ? 'Name and Email are required.'
+                                              : 'Name, Email and Password are required.',
+                                        ),
                                         backgroundColor: Colors.orangeAccent,
                                         behavior: SnackBarBehavior.floating,
                                       ),
@@ -623,8 +681,12 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                   ),
                                 ),
                                 child: Text(
-                                  isEditing ? 'Update Profile' : 'Register Tailor',
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                  isEditing
+                                      ? 'Update Profile'
+                                      : 'Register Tailor',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ],
@@ -679,7 +741,10 @@ class _TailorsScreenState extends State<TailorsScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
+                      ),
                       decoration: const BoxDecoration(
                         color: Color(0xFF6A1B9A),
                         borderRadius: BorderRadius.vertical(
@@ -699,7 +764,11 @@ class _TailorsScreenState extends State<TailorsScreen> {
                           ),
                           IconButton(
                             onPressed: () => Navigator.pop(context),
-                            icon: const Icon(Icons.close, color: Colors.white, size: 20),
+                            icon: const Icon(
+                              Icons.close,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                           ),
                         ],
                       ),
@@ -711,11 +780,19 @@ class _TailorsScreenState extends State<TailorsScreen> {
                           CircleAvatar(
                             radius: 40,
                             backgroundColor: const Color(0xFFF3E5F5),
-                            backgroundImage: imageUrl.isNotEmpty ? NetworkImage(imageUrl) : null,
+                            backgroundImage: imageUrl.isNotEmpty
+                                ? NetworkImage(imageUrl)
+                                : null,
                             child: imageUrl.isEmpty
                                 ? Text(
-                                    name.isNotEmpty ? name[0].toUpperCase() : 'T',
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 32, color: Color(0xFF6A1B9A)),
+                                    name.isNotEmpty
+                                        ? name[0].toUpperCase()
+                                        : 'T',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 32,
+                                      color: Color(0xFF6A1B9A),
+                                    ),
                                   )
                                 : null,
                           ),
@@ -730,15 +807,22 @@ class _TailorsScreenState extends State<TailorsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
-                              color: isActive ? Colors.green.withOpacity(0.1) : Colors.grey.withOpacity(0.1),
+                              color: isActive
+                                  ? Colors.green.withOpacity(0.1)
+                                  : Colors.grey.withOpacity(0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               status.toUpperCase(),
                               style: TextStyle(
-                                color: isActive ? Colors.green : Colors.grey[700],
+                                color: isActive
+                                    ? Colors.green
+                                    : Colors.grey[700],
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -747,34 +831,64 @@ class _TailorsScreenState extends State<TailorsScreen> {
                           const SizedBox(height: 24),
                           const Divider(),
                           const SizedBox(height: 12),
-                          _buildDetailRow(Icons.star_rounded, 'Rating', '⭐ $rating'),
+                          _buildDetailRow(
+                            Icons.star_rounded,
+                            'Rating',
+                            '⭐ $rating',
+                          ),
                           const SizedBox(height: 12),
-                          _buildDetailRow(Icons.checkroom_rounded, 'Specialization', specialization),
+                          _buildDetailRow(
+                            Icons.checkroom_rounded,
+                            'Specialization',
+                            specialization,
+                          ),
                           const SizedBox(height: 12),
-                          _buildDetailRow(Icons.history_rounded, 'Experience', experience),
+                          _buildDetailRow(
+                            Icons.history_rounded,
+                            'Experience',
+                            experience,
+                          ),
                           const SizedBox(height: 12),
-                          _buildDetailRow(Icons.phone_android_rounded, 'Phone', phone),
+                          _buildDetailRow(
+                            Icons.phone_android_rounded,
+                            'Phone',
+                            phone,
+                          ),
                           const SizedBox(height: 12),
                           _buildDetailRow(Icons.email_rounded, 'Email', email),
                           const SizedBox(height: 24),
                           const Divider(),
                           const SizedBox(height: 16),
-                           Row(
+                          Row(
                             children: [
                               Expanded(
                                 child: OutlinedButton.icon(
                                   onPressed: () {
                                     Navigator.pop(context);
-                                    _showTailorFormDialog(context, tailor: tailor);
+                                    _showTailorFormDialog(
+                                      context,
+                                      tailor: tailor,
+                                    );
                                   },
-                                  icon: const Icon(Icons.edit_rounded, size: 16, color: Color(0xFF6A1B9A)),
+                                  icon: const Icon(
+                                    Icons.edit_rounded,
+                                    size: 16,
+                                    color: Color(0xFF6A1B9A),
+                                  ),
                                   label: const Text(
                                     'Edit Profile',
-                                    style: TextStyle(color: Color(0xFF6A1B9A), fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                      color: Color(0xFF6A1B9A),
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                   style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                    side: const BorderSide(color: Color(0xFF6A1B9A)),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                    ),
+                                    side: const BorderSide(
+                                      color: Color(0xFF6A1B9A),
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),
@@ -788,7 +902,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: const Color(0xFF6A1B9A),
                                     foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 14,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),
@@ -804,10 +920,17 @@ class _TailorsScreenState extends State<TailorsScreen> {
                               Navigator.pop(context);
                               _showChangePasswordDialog(context, tailor);
                             },
-                            icon: const Icon(Icons.lock_reset_rounded, size: 18, color: Colors.orangeAccent),
+                            icon: const Icon(
+                              Icons.lock_reset_rounded,
+                              size: 18,
+                              color: Colors.orangeAccent,
+                            ),
                             label: const Text(
                               'Reset / Change Password',
-                              style: TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                color: Colors.orangeAccent,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ],
@@ -840,7 +963,11 @@ class _TailorsScreenState extends State<TailorsScreen> {
               const SizedBox(height: 2),
               Text(
                 value,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF333333)),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: Color(0xFF333333),
+                ),
               ),
             ],
           ),
@@ -849,7 +976,10 @@ class _TailorsScreenState extends State<TailorsScreen> {
     );
   }
 
-  void _showChangePasswordDialog(BuildContext context, Map<String, dynamic> tailor) {
+  void _showChangePasswordDialog(
+    BuildContext context,
+    Map<String, dynamic> tailor,
+  ) {
     final passwordController = TextEditingController();
     final confirmController = TextEditingController();
 
@@ -888,7 +1018,11 @@ class _TailorsScreenState extends State<TailorsScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.lock_reset_rounded, color: Colors.white, size: 24),
+                          const Icon(
+                            Icons.lock_reset_rounded,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -896,11 +1030,18 @@ class _TailorsScreenState extends State<TailorsScreen> {
                               children: [
                                 const Text(
                                   'Change Password',
-                                  style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                                 Text(
                                   tailor['name'] ?? '',
-                                  style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 11),
+                                  style: TextStyle(
+                                    color: Colors.white.withOpacity(0.8),
+                                    fontSize: 11,
+                                  ),
                                 ),
                               ],
                             ),
@@ -933,7 +1074,10 @@ class _TailorsScreenState extends State<TailorsScreen> {
                             children: [
                               TextButton(
                                 onPressed: () => Navigator.pop(context),
-                                child: Text('Cancel', style: TextStyle(color: Colors.grey[600])),
+                                child: Text(
+                                  'Cancel',
+                                  style: TextStyle(color: Colors.grey[600]),
+                                ),
                               ),
                               const SizedBox(width: 12),
                               ElevatedButton(
@@ -943,7 +1087,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                   if (password.length < 6) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text('Password must be at least 6 characters long.'),
+                                        content: Text(
+                                          'Password must be at least 6 characters long.',
+                                        ),
                                         backgroundColor: Colors.orangeAccent,
                                       ),
                                     );
@@ -952,21 +1098,29 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                   if (password != confirm) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text('Passwords do not match.'),
+                                        content: Text(
+                                          'Passwords do not match.',
+                                        ),
                                         backgroundColor: Colors.redAccent,
                                       ),
                                     );
                                     return;
                                   }
                                   try {
+                                    /*
                                     await SupabaseService().adminUpdateUserPassword(
                                       tailor['id'].toString(),
                                       password,
                                     );
+                                    */
                                     if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
                                         const SnackBar(
-                                          content: Text('Password updated successfully!'),
+                                          content: Text(
+                                            'Password updated successfully!',
+                                          ),
                                           backgroundColor: Colors.green,
                                         ),
                                       );
@@ -974,9 +1128,13 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                     }
                                   } catch (e) {
                                     if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
                                         SnackBar(
-                                          content: Text('Failed to reset password: $e'),
+                                          content: Text(
+                                            'Failed to reset password: $e',
+                                          ),
                                           backgroundColor: Colors.redAccent,
                                         ),
                                       );
@@ -986,7 +1144,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF6A1B9A),
                                   foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
                                 ),
                                 child: const Text('Update Password'),
                               ),
@@ -1006,8 +1166,13 @@ class _TailorsScreenState extends State<TailorsScreen> {
   }
 
   Widget _buildDialogField(
-      IconData icon, String label, String hint, TextEditingController ctrl,
-      {bool readOnly = false, bool obscureText = false}) {
+    IconData icon,
+    String label,
+    String hint,
+    TextEditingController ctrl, {
+    bool readOnly = false,
+    bool obscureText = false,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1089,7 +1254,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: isSelected ? Colors.white.withOpacity(0.2) : Colors.grey[300],
+                  color: isSelected
+                      ? Colors.white.withOpacity(0.2)
+                      : Colors.grey[300],
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -1188,7 +1355,10 @@ class _TailorsScreenState extends State<TailorsScreen> {
                   children: [
                     Text(
                       name,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                     Text(
                       '$spec • $exp',
@@ -1202,9 +1372,15 @@ class _TailorsScreenState extends State<TailorsScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Email: $email', style: TextStyle(color: Colors.grey[700], fontSize: 12)),
+              Text(
+                'Email: $email',
+                style: TextStyle(color: Colors.grey[700], fontSize: 12),
+              ),
               const SizedBox(height: 2),
-              Text('Phone: $phone', style: TextStyle(color: Colors.grey[700], fontSize: 12)),
+              Text(
+                'Phone: $phone',
+                style: TextStyle(color: Colors.grey[700], fontSize: 12),
+              ),
             ],
           ),
           Row(
@@ -1245,7 +1421,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Reject Request?'),
-        content: Text('Are you sure you want to reject the application from "${request['name']}"?'),
+        content: Text(
+          'Are you sure you want to reject the application from "${request['name']}"?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -1254,7 +1432,7 @@ class _TailorsScreenState extends State<TailorsScreen> {
           ElevatedButton(
             onPressed: () async {
               try {
-                await SupabaseService().updateTailorRequestStatus(request['id'].toString(), 'rejected');
+                // await SupabaseService().updateTailorRequestStatus(request['id'].toString(), 'rejected');
                 _loadRequests();
                 if (mounted) Navigator.pop(context);
               } catch (e) {
@@ -1266,7 +1444,10 @@ class _TailorsScreenState extends State<TailorsScreen> {
                 );
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Reject'),
           ),
         ],
@@ -1274,9 +1455,14 @@ class _TailorsScreenState extends State<TailorsScreen> {
     );
   }
 
-  void _showApproveRequestDialog(BuildContext context, Map<String, dynamic> request) {
+  void _showApproveRequestDialog(
+    BuildContext context,
+    Map<String, dynamic> request,
+  ) {
     final nameController = TextEditingController(text: request['name']);
-    final specController = TextEditingController(text: request['specialization']);
+    final specController = TextEditingController(
+      text: request['specialization'],
+    );
     final expController = TextEditingController(text: request['experience']);
     final phoneController = TextEditingController(text: request['phone']);
     final emailController = TextEditingController(text: request['email']);
@@ -1409,6 +1595,7 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                       emailController.text.isNotEmpty &&
                                       passwordController.text.isNotEmpty) {
                                     try {
+                                      /*
                                       // 1. Register Auth credentials
                                       final uid = await SupabaseService()
                                           .registerUserCredentials(
@@ -1431,6 +1618,7 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                       // 3. Mark request as approved
                                       await SupabaseService().updateTailorRequestStatus(
                                           request['id'].toString(), 'approved');
+                                      */
 
                                       _loadTailors();
                                       _loadRequests();
@@ -1438,32 +1626,52 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                       if (mounted) Navigator.pop(context);
                                     } catch (e) {
                                       if (e.toString().contains('23505') ||
-                                          e.toString().contains('duplicate key') ||
-                                          e.toString().contains('user_already_exists') ||
-                                          e.toString().contains('User already registered')) {
+                                          e.toString().contains(
+                                            'duplicate key',
+                                          ) ||
+                                          e.toString().contains(
+                                            'user_already_exists',
+                                          ) ||
+                                          e.toString().contains(
+                                            'User already registered',
+                                          )) {
                                         try {
-                                          await SupabaseService().updateTailorRequestStatus(
-                                              request['id'].toString(), 'approved');
+                                          await SupabaseService()
+                                              .updateTailorRequestStatus(
+                                                request['id'].toString(),
+                                                'approved',
+                                              );
                                           _loadTailors();
                                           _loadRequests();
                                           if (mounted) {
                                             Navigator.pop(context);
-                                            ScaffoldMessenger.of(context).showSnackBar(
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
                                               const SnackBar(
-                                                content: Text('Tailor was already registered. Request marked as approved.'),
+                                                content: Text(
+                                                  'Tailor was already registered. Request marked as approved.',
+                                                ),
                                                 backgroundColor: Colors.green,
-                                                behavior: SnackBarBehavior.floating,
+                                                behavior:
+                                                    SnackBarBehavior.floating,
                                               ),
                                             );
                                           }
                                           return;
                                         } catch (_) {}
                                       }
-                                      String errorMessage = 'Failed to approve request: $e';
-                                      if (e.toString().contains('over_email_send_rate_limit')) {
-                                        errorMessage = 'Email rate limit reached. Please disable "Confirm Email" in your Supabase Auth providers dashboard.';
+                                      String errorMessage =
+                                          'Failed to approve request: $e';
+                                      if (e.toString().contains(
+                                        'over_email_send_rate_limit',
+                                      )) {
+                                        errorMessage =
+                                            'Email rate limit reached. Please disable "Confirm Email" in your Supabase Auth providers dashboard.';
                                       }
-                                      ScaffoldMessenger.of(context).showSnackBar(
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
                                         SnackBar(
                                           content: Text(errorMessage),
                                           backgroundColor: Colors.redAccent,
@@ -1474,7 +1682,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                   } else {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text('Name, Email and Password are required.'),
+                                        content: Text(
+                                          'Name, Email and Password are required.',
+                                        ),
                                         backgroundColor: Colors.orangeAccent,
                                         behavior: SnackBarBehavior.floating,
                                       ),

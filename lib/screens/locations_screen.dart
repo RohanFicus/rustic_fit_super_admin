@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../services/supabase_service.dart';
 
 class LocationsScreen extends StatefulWidget {
@@ -21,7 +22,8 @@ class _LocationsScreenState extends State<LocationsScreen> {
   Future<void> _loadLocations() async {
     setState(() => _isLoading = true);
     try {
-      final data = await SupabaseService().getLocations();
+      // final data = await SupabaseService().getLocations();
+      final data = <Map<String, dynamic>>[];
       setState(() {
         _locations = data;
         _isLoading = false;
@@ -40,9 +42,9 @@ class _LocationsScreenState extends State<LocationsScreen> {
 
   Future<void> _toggleEnabled(Map<String, dynamic> location, bool val) async {
     try {
-      await SupabaseService().updateLocation(location['id'].toString(), {
-        'is_enabled': val,
-      });
+      // await SupabaseService().updateLocation(location['id'].toString(), {
+      //   'is_enabled': val,
+      // });
       _loadLocations();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -59,9 +61,9 @@ class _LocationsScreenState extends State<LocationsScreen> {
     final curStatus = location['status']?.toString() ?? 'Active';
     final newStatus = curStatus == 'Active' ? 'Maintenance' : 'Active';
     try {
-      await SupabaseService().updateLocation(location['id'].toString(), {
-        'status': newStatus,
-      });
+      // await SupabaseService().updateLocation(location['id'].toString(), {
+      //   'status': newStatus,
+      // });
       _loadLocations();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -80,7 +82,8 @@ class _LocationsScreenState extends State<LocationsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Delete Location?'),
         content: Text(
-            'Are you sure you want to delete service for "${location['city']}"? This action cannot be undone.'),
+          'Are you sure you want to delete service for "${location['city']}"? This action cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -89,7 +92,7 @@ class _LocationsScreenState extends State<LocationsScreen> {
           ElevatedButton(
             onPressed: () async {
               try {
-                await SupabaseService().deleteLocation(location['id'].toString());
+                // await SupabaseService().deleteLocation(location['id'].toString());
                 _loadLocations();
                 if (mounted) Navigator.pop(context);
               } catch (e) {
@@ -173,31 +176,31 @@ class _LocationsScreenState extends State<LocationsScreen> {
                 ),
               )
             : _locations.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(50.0),
-                      child: Text('No service locations registered.'),
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(50.0),
+                  child: Text('No service locations registered.'),
+                ),
+              )
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  final isMobile = constraints.maxWidth < 600;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 400,
+                      mainAxisExtent: isMobile ? 180 : 200,
+                      crossAxisSpacing: 20,
+                      mainAxisSpacing: 20,
                     ),
-                  )
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isMobile = constraints.maxWidth < 600;
-                      return GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 400,
-                          mainAxisExtent: isMobile ? 180 : 200,
-                          crossAxisSpacing: 20,
-                          mainAxisSpacing: 20,
-                        ),
-                        itemCount: _locations.length,
-                        itemBuilder: (context, index) {
-                          return _buildLocationCard(_locations[index]);
-                        },
-                      );
+                    itemCount: _locations.length,
+                    itemBuilder: (context, index) {
+                      return _buildLocationCard(_locations[index]);
                     },
-                  ),
+                  );
+                },
+              ),
       ],
     );
   }
@@ -244,10 +247,7 @@ class _LocationsScreenState extends State<LocationsScreen> {
                   ),
                   Text(
                     state,
-                    style: TextStyle(
-                      color: Colors.grey[500],
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: Colors.grey[500], fontSize: 12),
                   ),
                 ],
               ),
@@ -264,9 +264,9 @@ class _LocationsScreenState extends State<LocationsScreen> {
                 itemBuilder: (context) => [
                   PopupMenuItem(
                     value: 'toggle_status',
-                    child: Text(status == 'Active'
-                        ? 'Put in Maintenance'
-                        : 'Set Active'),
+                    child: Text(
+                      status == 'Active' ? 'Put in Maintenance' : 'Set Active',
+                    ),
                   ),
                   const PopupMenuItem(
                     value: 'edit',
@@ -274,8 +274,10 @@ class _LocationsScreenState extends State<LocationsScreen> {
                   ),
                   const PopupMenuItem(
                     value: 'delete',
-                    child: Text('Delete Location',
-                        style: TextStyle(color: Colors.red)),
+                    child: Text(
+                      'Delete Location',
+                      style: TextStyle(color: Colors.red),
+                    ),
                   ),
                 ],
                 icon: const Icon(Icons.more_vert, color: Colors.grey),
@@ -293,8 +295,7 @@ class _LocationsScreenState extends State<LocationsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: status == 'Active'
                       ? Colors.green[50]
@@ -431,28 +432,38 @@ class _LocationsScreenState extends State<LocationsScreen> {
                           padding: const EdgeInsets.all(24),
                           child: Column(
                             children: [
-                              _buildDialogField(Icons.location_city,
-                                  'City Name', 'e.g. Mumbai', cityController),
+                              _buildDialogField(
+                                Icons.location_city,
+                                'City Name',
+                                'e.g. Mumbai',
+                                cityController,
+                              ),
                               const SizedBox(height: 16),
-                              _buildDialogField(Icons.map_outlined, 'State',
-                                  'e.g. Maharashtra', stateController),
+                              _buildDialogField(
+                                Icons.map_outlined,
+                                'State',
+                                'e.g. Maharashtra',
+                                stateController,
+                              ),
                               const SizedBox(height: 16),
                               Row(
                                 children: [
                                   Expanded(
                                     child: _buildDialogField(
-                                        Icons.store_rounded,
-                                        'Hubs count',
-                                        'e.g. 5',
-                                        hubsController),
+                                      Icons.store_rounded,
+                                      'Hubs count',
+                                      'e.g. 5',
+                                      hubsController,
+                                    ),
                                   ),
                                   const SizedBox(width: 16),
                                   Expanded(
                                     child: _buildDialogField(
-                                        Icons.pin_drop_rounded,
-                                        'Pincodes count',
-                                        'e.g. 45',
-                                        pincodesController),
+                                      Icons.pin_drop_rounded,
+                                      'Pincodes count',
+                                      'e.g. 45',
+                                      pincodesController,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -476,12 +487,14 @@ class _LocationsScreenState extends State<LocationsScreen> {
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
                                         borderSide: BorderSide(
-                                            color: Colors.grey[200]!),
+                                          color: Colors.grey[200]!,
+                                        ),
                                       ),
                                       enabledBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
                                         borderSide: BorderSide(
-                                            color: Colors.grey[200]!),
+                                          color: Colors.grey[200]!,
+                                        ),
                                       ),
                                     ),
                                     value: selectedStatus,
@@ -527,20 +540,24 @@ class _LocationsScreenState extends State<LocationsScreen> {
                                         final payload = {
                                           'city': cityController.text.trim(),
                                           'state': stateController.text.trim(),
-                                          'hubs_count': int.tryParse(
-                                                  hubsController.text) ??
+                                          'hubs_count':
+                                              int.tryParse(
+                                                hubsController.text,
+                                              ) ??
                                               0,
-                                          'pincodes_count': int.tryParse(
-                                                  pincodesController.text) ??
+                                          'pincodes_count':
+                                              int.tryParse(
+                                                pincodesController.text,
+                                              ) ??
                                               0,
                                           'status': selectedStatus,
                                           'is_enabled': isEditing
-                                              ? (location['is_enabled'] ??
-                                                  true)
+                                              ? (location['is_enabled'] ?? true)
                                               : true,
                                         };
 
                                         try {
+                                          /*
                                           if (isEditing) {
                                             await SupabaseService()
                                                 .updateLocation(
@@ -550,14 +567,17 @@ class _LocationsScreenState extends State<LocationsScreen> {
                                             await SupabaseService()
                                                 .createLocation(payload);
                                           }
+                                          */
                                           _loadLocations();
                                           if (mounted) Navigator.pop(context);
                                         } catch (e) {
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
                                             SnackBar(
                                               content: Text(
-                                                  'Failed to save location: $e'),
+                                                'Failed to save location: $e',
+                                              ),
                                               backgroundColor: Colors.redAccent,
                                               behavior:
                                                   SnackBarBehavior.floating,
@@ -605,7 +625,11 @@ class _LocationsScreenState extends State<LocationsScreen> {
   }
 
   Widget _buildDialogField(
-      IconData icon, String label, String hint, TextEditingController ctrl) {
+    IconData icon,
+    String label,
+    String hint,
+    TextEditingController ctrl,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

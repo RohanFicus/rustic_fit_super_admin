@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../services/supabase_service.dart';
 
 class ProductsScreen extends StatefulWidget {
@@ -23,8 +24,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      final productsData = await SupabaseService().getProducts();
-      final categoriesData = await SupabaseService().getCategories();
+      // final productsData = await SupabaseService().getProducts();
+      // final categoriesData = await SupabaseService().getCategories();
+      final productsData = <Map<String, dynamic>>[];
+      final categoriesData = <Map<String, dynamic>>[];
       setState(() {
         _products = productsData;
         _categories = categoriesData;
@@ -43,11 +46,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Future<void> _toggleProductEnabled(
-      Map<String, dynamic> product, bool value) async {
+    Map<String, dynamic> product,
+    bool value,
+  ) async {
     try {
-      await SupabaseService().updateProduct(product['id'].toString(), {
-        'is_enabled': value,
-      });
+      // await SupabaseService().updateProduct(product['id'].toString(), {
+      //   'is_enabled': value,
+      // });
       _loadData();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -77,7 +82,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ElevatedButton(
             onPressed: () async {
               try {
-                await SupabaseService().deleteProduct(product['id'].toString());
+                // await SupabaseService().deleteProduct(product['id'].toString());
                 _loadData();
                 if (mounted) Navigator.pop(context);
               } catch (e) {
@@ -187,31 +192,31 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               )
             : _products.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(50.0),
-                      child: Text('No products in catalog.'),
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(50.0),
+                  child: Text('No products in catalog.'),
+                ),
+              )
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  final isMobile = constraints.maxWidth < 600;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 400,
+                      mainAxisExtent: isMobile ? 340 : 380,
+                      crossAxisSpacing: 20,
+                      mainAxisSpacing: 20,
                     ),
-                  )
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isMobile = constraints.maxWidth < 600;
-                      return GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 400,
-                          mainAxisExtent: isMobile ? 340 : 380,
-                          crossAxisSpacing: 20,
-                          mainAxisSpacing: 20,
-                        ),
-                        itemCount: _products.length,
-                        itemBuilder: (context, index) {
-                          return _buildProductCard(_products[index]);
-                        },
-                      );
+                    itemCount: _products.length,
+                    itemBuilder: (context, index) {
+                      return _buildProductCard(_products[index]);
                     },
-                  ),
+                  );
+                },
+              ),
       ],
     );
   }
@@ -248,9 +253,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             child: Container(
               width: double.infinity,
               decoration: const BoxDecoration(
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(20),
-                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
               ),
               child: Stack(
                 children: [
@@ -287,15 +290,20 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         ),
                         const PopupMenuItem(
                           value: 'delete',
-                          child: Text('Delete Product',
-                              style: TextStyle(color: Colors.red)),
+                          child: Text(
+                            'Delete Product',
+                            style: TextStyle(color: Colors.red),
+                          ),
                         ),
                       ],
                       icon: const CircleAvatar(
                         backgroundColor: Colors.white,
                         radius: 16,
-                        child: Icon(Icons.more_vert,
-                            color: Colors.grey, size: 18),
+                        child: Icon(
+                          Icons.more_vert,
+                          color: Colors.grey,
+                          size: 18,
+                        ),
                       ),
                     ),
                   ),
@@ -362,7 +370,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           if (typeVal.isNotEmpty) ...[
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.grey[100],
                                 borderRadius: BorderRadius.circular(4),
@@ -386,7 +396,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                 color: _parseColor(colorVal),
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                    color: Colors.grey[300]!, width: 0.5),
+                                  color: Colors.grey[300]!,
+                                  width: 0.5,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -406,10 +418,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         product['description'] ?? 'No description available.',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.grey[500],
-                          fontSize: 11,
-                        ),
+                        style: TextStyle(color: Colors.grey[500], fontSize: 11),
                       ),
                     ],
                   ),
@@ -485,8 +494,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
         ? product['category_id']?.toString()
         : (_categories.isNotEmpty ? _categories.first['id'].toString() : null);
 
-    List<String> selectedSizes =
-        isEditing ? List<String>.from(product['sizes'] ?? []) : [];
+    List<String> selectedSizes = isEditing
+        ? List<String>.from(product['sizes'] ?? [])
+        : [];
 
     showGeneralDialog(
       context: context,
@@ -566,12 +576,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                 Flex(
                                   direction:
                                       MediaQuery.of(context).size.width < 900
-                                          ? Axis.vertical
-                                          : Axis.horizontal,
+                                      ? Axis.vertical
+                                      : Axis.horizontal,
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(
-                                      flex: MediaQuery.of(context).size.width <
+                                      flex:
+                                          MediaQuery.of(context).size.width <
                                               900
                                           ? 0
                                           : 1,
@@ -606,57 +617,62 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                                         fontSize: 12,
                                                         fontWeight:
                                                             FontWeight.bold,
-                                                        color:
-                                                            Color(0xFF333333),
+                                                        color: Color(
+                                                          0xFF333333,
+                                                        ),
                                                       ),
                                                     ),
                                                     const SizedBox(height: 8),
                                                     DropdownButtonFormField<
-                                                        String>(
-                                                      decoration:
-                                                          InputDecoration(
+                                                      String
+                                                    >(
+                                                      decoration: InputDecoration(
                                                         filled: true,
                                                         fillColor:
                                                             Colors.grey[50],
                                                         contentPadding:
-                                                            const EdgeInsets
-                                                                .symmetric(
-                                                          horizontal: 16,
-                                                          vertical: 12,
-                                                        ),
-                                                        border:
-                                                            OutlineInputBorder(
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 16,
+                                                              vertical: 12,
+                                                            ),
+                                                        border: OutlineInputBorder(
                                                           borderRadius:
-                                                              BorderRadius
-                                                                  .circular(12),
-                                                          borderSide: BorderSide(
-                                                              color: Colors
-                                                                  .grey[200]!),
+                                                              BorderRadius.circular(
+                                                                12,
+                                                              ),
+                                                          borderSide:
+                                                              BorderSide(
+                                                                color: Colors
+                                                                    .grey[200]!,
+                                                              ),
                                                         ),
                                                         enabledBorder:
                                                             OutlineInputBorder(
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(12),
-                                                          borderSide: BorderSide(
-                                                              color: Colors
-                                                                  .grey[200]!),
-                                                        ),
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    12,
+                                                                  ),
+                                                              borderSide: BorderSide(
+                                                                color: Colors
+                                                                    .grey[200]!,
+                                                              ),
+                                                            ),
                                                       ),
                                                       value: selectedCategoryId,
                                                       items: _categories
                                                           .map(
-                                                            (c) =>
-                                                                DropdownMenuItem<
-                                                                    String>(
+                                                            (
+                                                              c,
+                                                            ) => DropdownMenuItem<String>(
                                                               value: c['id']
                                                                   .toString(),
                                                               child: Text(
                                                                 c['name'] ?? '',
                                                                 style:
                                                                     const TextStyle(
-                                                                        fontSize:
-                                                                            13),
+                                                                      fontSize:
+                                                                          13,
+                                                                    ),
                                                               ),
                                                             ),
                                                           )
@@ -681,7 +697,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                                   'Garment Type',
                                                   'e.g. Blazer, Shirt, Lehenga',
                                                   typeController,
-                                                  icon: Icons.checkroom_outlined,
+                                                  icon:
+                                                      Icons.checkroom_outlined,
                                                 ),
                                               ),
                                               const SizedBox(width: 16),
@@ -711,7 +728,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                     if (MediaQuery.of(context).size.width < 900)
                                       const SizedBox(height: 24),
                                     Flexible(
-                                      flex: MediaQuery.of(context).size.width <
+                                      flex:
+                                          MediaQuery.of(context).size.width <
                                               900
                                           ? 0
                                           : 1,
@@ -737,46 +755,80 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                             onPressed: () async {
                                               try {
                                                 final picker = ImagePicker();
-                                                final XFile? image = await picker.pickImage(
-                                                  source: ImageSource.gallery,
-                                                  imageQuality: 85,
-                                                );
+                                                final XFile? image =
+                                                    await picker.pickImage(
+                                                      source:
+                                                          ImageSource.gallery,
+                                                      imageQuality: 85,
+                                                    );
                                                 if (image != null) {
-                                                  final bytes = await image.readAsBytes();
+                                                  final bytes = await image
+                                                      .readAsBytes();
                                                   if (mounted) {
-                                                    ScaffoldMessenger.of(context).showSnackBar(
+                                                    ScaffoldMessenger.of(
+                                                      context,
+                                                    ).showSnackBar(
                                                       const SnackBar(
-                                                        content: Text('Uploading selected image to storage...'),
-                                                        duration: Duration(seconds: 2),
+                                                        content: Text(
+                                                          'Uploading selected image to storage...',
+                                                        ),
+                                                        duration: Duration(
+                                                          seconds: 2,
+                                                        ),
                                                       ),
                                                     );
                                                   }
-                                                  final publicUrl = await SupabaseService()
-                                                      .uploadProductImage(image.name, bytes);
-                                                  imageController.text = publicUrl;
+                                                  final publicUrl =
+                                                      await SupabaseService()
+                                                          .uploadProductImage(
+                                                            image.name,
+                                                            bytes,
+                                                          );
+                                                  imageController.text =
+                                                      ""; // publicUrl;
                                                   setDialogState(() {});
                                                 }
                                               } catch (e) {
                                                 if (mounted) {
-                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
                                                     SnackBar(
-                                                      content: Text('Failed to pick/upload image: $e'),
-                                                      backgroundColor: Colors.redAccent,
+                                                      content: Text(
+                                                        'Failed to pick/upload image: $e',
+                                                      ),
+                                                      backgroundColor:
+                                                          Colors.redAccent,
                                                     ),
                                                   );
                                                 }
                                               }
                                             },
-                                            icon: const Icon(Icons.photo_library_outlined, size: 16),
-                                            label: const Text('Or Upload from Gallery', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                            icon: const Icon(
+                                              Icons.photo_library_outlined,
+                                              size: 16,
+                                            ),
+                                            label: const Text(
+                                              'Or Upload from Gallery',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
                                             style: TextButton.styleFrom(
-                                              foregroundColor: const Color(0xFF6A1B9A),
+                                              foregroundColor: const Color(
+                                                0xFF6A1B9A,
+                                              ),
                                               padding: EdgeInsets.zero,
                                               minimumSize: Size.zero,
-                                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                              tapTargetSize:
+                                                  MaterialTapTargetSize
+                                                      .shrinkWrap,
                                             ),
                                           ),
-                                          if (imageController.text.trim().isNotEmpty) ...[
+                                          if (imageController.text
+                                              .trim()
+                                              .isNotEmpty) ...[
                                             const SizedBox(height: 12),
                                             const Text(
                                               'Image Preview',
@@ -788,19 +840,29 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                             ),
                                             const SizedBox(height: 6),
                                             ClipRRect(
-                                              borderRadius: BorderRadius.circular(12),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
                                               child: Image.network(
                                                 imageController.text.trim(),
                                                 height: 100,
                                                 width: double.infinity,
                                                 fit: BoxFit.cover,
-                                                errorBuilder: (ctx, err, stack) => Container(
-                                                  height: 100,
-                                                  color: Colors.grey[100],
-                                                  child: const Center(
-                                                    child: Icon(Icons.broken_image_outlined, color: Colors.grey),
-                                                  ),
-                                                ),
+                                                errorBuilder:
+                                                    (
+                                                      ctx,
+                                                      err,
+                                                      stack,
+                                                    ) => Container(
+                                                      height: 100,
+                                                      color: Colors.grey[100],
+                                                      child: const Center(
+                                                        child: Icon(
+                                                          Icons
+                                                              .broken_image_outlined,
+                                                          color: Colors.grey,
+                                                        ),
+                                                      ),
+                                                    ),
                                               ),
                                             ),
                                           ],
@@ -816,42 +878,50 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                           Wrap(
                                             spacing: 8,
                                             runSpacing: 8,
-                                            children: [
-                                              'XS',
-                                              'S',
-                                              'M',
-                                              'L',
-                                              'XL',
-                                              'XXL',
-                                              'Custom'
-                                            ].map((size) {
-                                              final isSelected =
-                                                  selectedSizes.contains(size);
-                                              return FilterChip(
-                                                label: Text(size),
-                                                selected: isSelected,
-                                                onSelected: (val) {
-                                                  setDialogState(() {
-                                                    if (val) {
-                                                      selectedSizes.add(size);
-                                                    } else {
-                                                      selectedSizes
-                                                          .remove(size);
-                                                    }
-                                                  });
-                                                },
-                                                selectedColor:
-                                                    const Color(0xFF6A1B9A)
-                                                        .withOpacity(0.1),
-                                                checkmarkColor: const Color(
-                                                  0xFF6A1B9A,
-                                                ),
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                ),
-                                              );
-                                            }).toList(),
+                                            children:
+                                                [
+                                                  'XS',
+                                                  'S',
+                                                  'M',
+                                                  'L',
+                                                  'XL',
+                                                  'XXL',
+                                                  'Custom',
+                                                ].map((size) {
+                                                  final isSelected =
+                                                      selectedSizes.contains(
+                                                        size,
+                                                      );
+                                                  return FilterChip(
+                                                    label: Text(size),
+                                                    selected: isSelected,
+                                                    onSelected: (val) {
+                                                      setDialogState(() {
+                                                        if (val) {
+                                                          selectedSizes.add(
+                                                            size,
+                                                          );
+                                                        } else {
+                                                          selectedSizes.remove(
+                                                            size,
+                                                          );
+                                                        }
+                                                      });
+                                                    },
+                                                    selectedColor: const Color(
+                                                      0xFF6A1B9A,
+                                                    ).withOpacity(0.1),
+                                                    checkmarkColor: const Color(
+                                                      0xFF6A1B9A,
+                                                    ),
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            8,
+                                                          ),
+                                                    ),
+                                                  );
+                                                }).toList(),
                                           ),
                                         ],
                                       ),
@@ -874,8 +944,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                       ),
                                       child: Text(
                                         'Discard',
-                                        style:
-                                            TextStyle(color: Colors.grey[600]),
+                                        style: TextStyle(
+                                          color: Colors.grey[600],
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 16),
@@ -885,46 +956,51 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                             selectedCategoryId != null) {
                                           final payload = {
                                             'name': nameController.text.trim(),
-                                            'price': double.tryParse(
-                                                    priceController.text) ??
+                                            'price':
+                                                double.tryParse(
+                                                  priceController.text,
+                                                ) ??
                                                 0.0,
                                             'category_id': selectedCategoryId,
-                                            'description':
-                                                descController.text.trim(),
-                                            'fabric':
-                                                fabricController.text.trim(),
-                                            'image_url':
-                                                imageController.text.trim(),
-                                            'color':
-                                                colorController.text.trim(),
-                                            'type':
-                                                typeController.text.trim(),
+                                            'description': descController.text
+                                                .trim(),
+                                            'fabric': fabricController.text
+                                                .trim(),
+                                            'image_url': imageController.text
+                                                .trim(),
+                                            'color': colorController.text
+                                                .trim(),
+                                            'type': typeController.text.trim(),
                                             'sizes': selectedSizes,
                                             'is_enabled': isEditing
                                                 ? (product['is_enabled'] ??
-                                                    true)
+                                                      true)
                                                 : true,
                                           };
                                           try {
                                             if (isEditing) {
+                                              /*
                                               await SupabaseService()
                                                   .updateProduct(
                                                       product['id'].toString(),
                                                       payload);
+                                              */
                                             } else {
-                                              await SupabaseService()
-                                                  .createProduct(payload);
+                                              // await SupabaseService()
+                                              //     .createProduct(payload);
                                             }
                                             _loadData();
                                             if (mounted) {
                                               Navigator.pop(context);
                                             }
                                           } catch (e) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
                                               SnackBar(
                                                 content: Text(
-                                                    'Failed to save product: $e'),
+                                                  'Failed to save product: $e',
+                                                ),
                                                 backgroundColor:
                                                     Colors.redAccent,
                                                 behavior:
@@ -935,16 +1011,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                         }
                                       },
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            const Color(0xFF6A1B9A),
+                                        backgroundColor: const Color(
+                                          0xFF6A1B9A,
+                                        ),
                                         foregroundColor: Colors.white,
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 40,
                                           vertical: 20,
                                         ),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(12),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
                                         ),
                                         elevation: 0,
                                       ),

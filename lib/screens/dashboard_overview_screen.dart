@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../services/supabase_service.dart';
 
 class DashboardOverviewScreen extends StatefulWidget {
   final Function(String) onMenuSelected;
@@ -41,9 +40,12 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
   Future<void> _loadDashboardData() async {
     setState(() => _isLoading = true);
     try {
-      final orders = await SupabaseService().getOrders();
-      final tailors = await SupabaseService().getTailors();
-      final customers = await SupabaseService().getCustomers();
+      // final orders = await SupabaseService().getOrders();
+      // final tailors = await SupabaseService().getTailors();
+      // final customers = await SupabaseService().getCustomers();
+      final orders = <Map<String, dynamic>>[];
+      final tailors = <Map<String, dynamic>>[];
+      final customers = <Map<String, dynamic>>[];
 
       double revenue = 0.0;
       for (var order in orders) {
@@ -51,8 +53,9 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
         revenue += amt;
       }
 
-      final activeTailorCount =
-          tailors.where((t) => t['status']?.toString() == 'Active').length;
+      final activeTailorCount = tailors
+          .where((t) => t['status']?.toString() == 'Active')
+          .length;
 
       setState(() {
         _totalOrders = orders.length;
@@ -78,35 +81,35 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
   }
 
   List<Map<String, dynamic>> get _metrics => [
-        {
-          'title': 'Total Orders',
-          'value': '$_totalOrders',
-          'icon': Icons.shopping_bag_rounded,
-          'color': Colors.blue,
-          'trend': '+12%',
-        },
-        {
-          'title': 'Revenue',
-          'value': '₹${_totalRevenue.toStringAsFixed(0)}',
-          'icon': Icons.account_balance_wallet_rounded,
-          'color': Colors.green,
-          'trend': '+8%',
-        },
-        {
-          'title': 'Active Tailors',
-          'value': '$_activeTailors',
-          'icon': Icons.content_cut_rounded,
-          'color': Colors.orange,
-          'trend': '0%',
-        },
-        {
-          'title': 'New Customers',
-          'value': '$_newCustomers',
-          'icon': Icons.group_rounded,
-          'color': Colors.purple,
-          'trend': '+24%',
-        },
-      ];
+    {
+      'title': 'Total Orders',
+      'value': '$_totalOrders',
+      'icon': Icons.shopping_bag_rounded,
+      'color': Colors.blue,
+      'trend': '+12%',
+    },
+    {
+      'title': 'Revenue',
+      'value': '₹${_totalRevenue.toStringAsFixed(0)}',
+      'icon': Icons.account_balance_wallet_rounded,
+      'color': Colors.green,
+      'trend': '+8%',
+    },
+    {
+      'title': 'Active Tailors',
+      'value': '$_activeTailors',
+      'icon': Icons.content_cut_rounded,
+      'color': Colors.orange,
+      'trend': '0%',
+    },
+    {
+      'title': 'New Customers',
+      'value': '$_newCustomers',
+      'icon': Icons.group_rounded,
+      'color': Colors.purple,
+      'trend': '+24%',
+    },
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -181,8 +184,8 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
                       int crossAxisCount = constraints.maxWidth > 1400
                           ? 4
                           : (constraints.maxWidth > 1100
-                              ? 2
-                              : (constraints.maxWidth > 600 ? 2 : 1));
+                                ? 2
+                                : (constraints.maxWidth > 600 ? 2 : 1));
 
                       double childAspectRatio = constraints.maxWidth > 1400
                           ? 2.2
@@ -249,8 +252,10 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
                             ),
                             TextButton.icon(
                               onPressed: () => widget.onMenuSelected('Orders'),
-                              icon: const Icon(Icons.arrow_forward_rounded,
-                                  size: 18),
+                              icon: const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 18,
+                              ),
                               label: const Text('View All Activities'),
                               style: TextButton.styleFrom(
                                 foregroundColor: const Color(0xFF6A1B9A),
@@ -281,8 +286,8 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
                                         columnSpacing: 40,
                                         headingRowColor:
                                             MaterialStateProperty.all(
-                                          Colors.grey[50],
-                                        ),
+                                              Colors.grey[50],
+                                            ),
                                         columns: const [
                                           DataColumn(
                                             label: Text(
@@ -346,8 +351,9 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
                                           ),
                                         ],
                                         rows: _recentOrders
-                                            .map((order) =>
-                                                _buildOrderRow(order))
+                                            .map(
+                                              (order) => _buildOrderRow(order),
+                                            )
                                             .toList(),
                                       ),
                                     ),
@@ -437,7 +443,7 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
                           metric['trend'],
                           style: TextStyle(
                             color: metric['trend'].contains('+')
-                               ? Colors.green
+                                ? Colors.green
                                 : Colors.grey,
                             fontSize: 10,
                             fontWeight: FontWeight.bold,

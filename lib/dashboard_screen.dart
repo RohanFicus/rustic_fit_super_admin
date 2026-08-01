@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'login_screen.dart';
+import 'screens/banners_screen.dart';
 import 'screens/categories_screen.dart';
 import 'screens/customers_screen.dart';
 import 'screens/dashboard_overview_screen.dart';
@@ -11,8 +12,6 @@ import 'screens/orders_screen.dart';
 import 'screens/products_screen.dart';
 import 'screens/tailors_screen.dart';
 import 'screens/transactions_screen.dart';
-import 'screens/banners_screen.dart';
-import 'services/supabase_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -72,10 +71,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(
-              vertical: 40,
-              horizontal: 20,
-            ),
+            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
             child: Column(
               children: [
                 Hero(
@@ -83,12 +79,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                   child: Image.asset(
                     'assets/images/logo.png',
                     height: 60,
-                    errorBuilder: (context, error, stackTrace) =>
-                        Icon(
-                          Icons.admin_panel_settings,
-                          color: themeColor,
-                          size: 50,
-                        ),
+                    errorBuilder: (context, error, stackTrace) => Icon(
+                      Icons.admin_panel_settings,
+                      color: themeColor,
+                      size: 50,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 15),
@@ -155,7 +150,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             padding: const EdgeInsets.all(16.0),
             child: ListTile(
               onTap: () async {
-                await SupabaseService().signOut();
+                // await SupabaseService().signOut();
                 if (mounted) {
                   Navigator.of(context).pushReplacement(
                     MaterialPageRoute(
@@ -219,7 +214,9 @@ class _DashboardScreenState extends State<DashboardScreen>
               ],
             )
           : null,
-      drawer: isMobile ? Drawer(child: _buildSidebar(themeColor, sidebarColor)) : null,
+      drawer: isMobile
+          ? Drawer(child: _buildSidebar(themeColor, sidebarColor))
+          : null,
       body: Row(
         children: [
           // Sidebar for Desktop

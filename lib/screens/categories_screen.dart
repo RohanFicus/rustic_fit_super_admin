@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../services/supabase_service.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
@@ -21,7 +20,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Future<void> _loadCategories() async {
     setState(() => _isLoading = true);
     try {
-      final data = await SupabaseService().getCategories();
+      // final data = await SupabaseService().getCategories();
+      final data = <Map<String, dynamic>>[];
       setState(() {
         _categories = data;
         _isLoading = false;
@@ -91,9 +91,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   Future<void> _toggleEnabled(Map<String, dynamic> category, bool value) async {
     try {
-      await SupabaseService().updateCategory(category['id'].toString(), {
-        'is_enabled': value,
-      });
+      // await SupabaseService().updateCategory(category['id'].toString(), {
+      //   'is_enabled': value,
+      // });
       _loadCategories();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -153,31 +153,31 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 ),
               )
             : _categories.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(50.0),
-                      child: Text('No categories found.'),
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(50.0),
+                  child: Text('No categories found.'),
+                ),
+              )
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  final isMobile = constraints.maxWidth < 600;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 400,
+                      mainAxisExtent: isMobile ? 160 : 200,
+                      crossAxisSpacing: 20,
+                      mainAxisSpacing: 20,
                     ),
-                  )
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isMobile = constraints.maxWidth < 600;
-                      return GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 400,
-                          mainAxisExtent: isMobile ? 160 : 200,
-                          crossAxisSpacing: 20,
-                          mainAxisSpacing: 20,
-                        ),
-                        itemCount: _categories.length,
-                        itemBuilder: (context, index) {
-                          return _buildCategoryCard(_categories[index]);
-                        },
-                      );
+                    itemCount: _categories.length,
+                    itemBuilder: (context, index) {
+                      return _buildCategoryCard(_categories[index]);
                     },
-                  ),
+                  );
+                },
+              ),
       ],
     );
   }
@@ -219,11 +219,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       color: color.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(
-                      icon,
-                      color: color,
-                      size: isMobile ? 22 : 26,
-                    ),
+                    child: Icon(icon, color: color, size: isMobile ? 22 : 26),
                   ),
                   SizedBox(height: isMobile ? 10 : 15),
                   Text(
@@ -240,7 +236,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   Text(
                     '$itemsCount Items',
                     style: TextStyle(
-                        color: Colors.grey[500], fontSize: isMobile ? 11 : 13),
+                      color: Colors.grey[500],
+                      fontSize: isMobile ? 11 : 13,
+                    ),
                   ),
                 ],
               ),
@@ -305,8 +303,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   ),
                 ),
               ],
-              icon: Icon(Icons.more_vert,
-                  color: Colors.grey, size: isMobile ? 16 : 18),
+              icon: Icon(
+                Icons.more_vert,
+                color: Colors.grey,
+                size: isMobile ? 16 : 18,
+              ),
             ),
           ),
         ],
@@ -495,10 +496,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
                           try {
                             if (isEditing) {
+                              /*
                               await SupabaseService().updateCategory(
                                   category['id'].toString(), payload);
+                              */
                             } else {
-                              await SupabaseService().createCategory(payload);
+                              // await SupabaseService().createCategory(payload);
                             }
                             _loadCategories();
                             if (mounted) Navigator.pop(context);
@@ -584,8 +587,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           ElevatedButton(
             onPressed: () async {
               try {
-                await SupabaseService()
-                    .deleteCategory(category['id'].toString());
+                // await SupabaseService()
+                //     .deleteCategory(category['id'].toString());
                 _loadCategories();
                 if (mounted) Navigator.pop(context);
               } catch (e) {
