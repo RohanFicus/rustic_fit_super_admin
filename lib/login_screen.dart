@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'dashboard_screen.dart';
 import 'services/supabase_service.dart';
 import 'services/auth_service.dart';
+import 'services/storage_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -16,10 +17,8 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen>
     with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
-  final _usernameController = TextEditingController(
-    text: 'superadmin@rusticfit.com',
-  );
-  final _passwordController = TextEditingController(text: 'rusticfit@2026!');
+  final _usernameController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
   bool _rememberMe = false;
   bool _isLoading = false;
@@ -31,6 +30,7 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
+    _loadSavedCredentials();
     _animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
@@ -52,6 +52,26 @@ class _LoginScreenState extends State<LoginScreen>
     _animationController.forward();
   }
 
+  Future<void> _loadSavedCredentials() async {
+    final remember = await StorageService().isRememberMe();
+    if (remember) {
+      final creds = await StorageService().getCredentials();
+      if (creds != null) {
+        setState(() {
+          _rememberMe = true;
+          _usernameController.text = creds['username'] ?? '';
+          _passwordController.text = creds['password'] ?? '';
+        });
+        return;
+      }
+    }
+    // Fallback default values
+    setState(() {
+      _usernameController.text = 'superadmin@rusticfit.com';
+      _passwordController.text = 'rusticfit@2026!';
+    });
+  }
+
   @override
   void dispose() {
     _usernameController.dispose();
@@ -69,6 +89,17 @@ class _LoginScreenState extends State<LoginScreen>
           _usernameController.text.trim(),
           _passwordController.text,
         );
+
+        // Save Remember Me credentials/settings
+        await StorageService().saveRememberMe(_rememberMe);
+        if (_rememberMe) {
+          await StorageService().saveCredentials(
+            _usernameController.text.trim(),
+            _passwordController.text,
+          );
+        } else {
+          await StorageService().clearCredentials();
+        }
 
         if (mounted) {
           setState(() => _isLoading = false);
