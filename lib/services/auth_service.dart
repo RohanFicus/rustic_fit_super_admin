@@ -1,22 +1,36 @@
 import 'dart:convert';
-
 import 'package:http/http.dart' as http;
+import 'package:ruscfit_super_admin/services/storage_service.dart';
 
 class AuthService {
   static const String baseUrl =
-      'https://rf-bitnodejs-production.up.railway.app/api/v1';
+      'https://gwen-postmycotic-overtrustfully.ngrok-free.dev/api/v1';
 
   Future<Map<String, dynamic>> login(String email, String password) async {
     final url = Uri.parse('$baseUrl/auth/login');
 
     final response = await http.post(
       url,
-      headers: {'Content-Type': 'application/json'},
+      headers: {
+        'Content-Type': 'application/json',
+        'ngrok-skip-browser-warning': 'true',
+      },
       body: jsonEncode({'email': email, 'password': password}),
     );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
-      return jsonDecode(response.body);
+      final data = jsonDecode(response.body);
+
+      // Save Token and User Data
+      if (data['status'] == true) {
+        final accessToken = data['meta']['token']['accessToken'];
+        final userData = data['data'];
+
+        await StorageService().saveToken(accessToken);
+        await StorageService().saveUserData(userData);
+      }
+
+      return data;
     } else {
       final errorData = jsonDecode(response.body);
       throw Exception(errorData['message'] ?? 'Failed to login');

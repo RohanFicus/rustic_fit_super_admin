@@ -1,7 +1,14 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../services/supabase_service.dart';
+import '../models/category_model.dart';
+import '../models/sub_category_model.dart';
+import '../models/size_model.dart';
+import '../models/measurement_model.dart';
+import '../models/product_model.dart';
+import '../services/admin_service.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -11,8 +18,11 @@ class ProductsScreen extends StatefulWidget {
 }
 
 class _ProductsScreenState extends State<ProductsScreen> {
-  List<Map<String, dynamic>> _products = [];
-  List<Map<String, dynamic>> _categories = [];
+  List<Product> _products = [];
+  List<Category> _categories = [];
+  List<SubCategory> _subCategories = [];
+  List<SizeData> _availableSizes = [];
+  List<Measurement> _availableMeasurements = [];
   bool _isLoading = true;
 
   @override
@@ -24,112 +34,36 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
-      // final productsData = await SupabaseService().getProducts();
-      // final categoriesData = await SupabaseService().getCategories();
-      final productsData = <Map<String, dynamic>>[];
-      final categoriesData = <Map<String, dynamic>>[];
+      final productsData = await AdminService().getProducts();
+      final categoriesData = await AdminService().getCategories();
+      final subCategoriesData = await AdminService().getSubCategories();
+      final sizesData = await AdminService().getSizes();
+      final measurementsData = await AdminService().getMeasurements();
+
       setState(() {
         _products = productsData;
         _categories = categoriesData;
+        _subCategories = subCategoriesData;
+        _availableSizes = sizesData;
+        _availableMeasurements = measurementsData;
         _isLoading = false;
       });
     } catch (e) {
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to load catalog data: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _toggleProductEnabled(
-    Map<String, dynamic> product,
-    bool value,
-  ) async {
-    try {
-      // await SupabaseService().updateProduct(product['id'].toString(), {
-      //   'is_enabled': value,
-      // });
-      _loadData();
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to update status: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _deleteProduct(Map<String, dynamic> product) async {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete Product?'),
-        content: Text(
-          'Are you sure you want to permanently remove "${product['name']}" from the catalog?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load catalog data: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
           ),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                // await SupabaseService().deleteProduct(product['id'].toString());
-                _loadData();
-                if (mounted) Navigator.pop(context);
-              } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Failed to remove product: $e'),
-                    backgroundColor: Colors.redAccent,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+        );
+      }
+    }
   }
 
-  Color _parseColor(String colorStr) {
-    if (colorStr.trim().startsWith('#')) {
-      final hex = colorStr.trim().replaceFirst('#', '');
-      try {
-        if (hex.length == 6) {
-          return Color(int.parse('FF$hex', radix: 16));
-        } else if (hex.length == 8) {
-          return Color(int.parse(hex, radix: 16));
-        }
-      } catch (_) {}
-    }
-    final name = colorStr.toLowerCase();
-    if (name.contains('black')) return Colors.black;
-    if (name.contains('white')) return Colors.white;
-    if (name.contains('red')) return Colors.red;
-    if (name.contains('blue')) return Colors.blue;
-    if (name.contains('green')) return Colors.green;
-    if (name.contains('yellow')) return Colors.yellow;
-    if (name.contains('grey') || name.contains('gray')) return Colors.grey;
-    if (name.contains('purple')) return Colors.purple;
-    if (name.contains('orange')) return Colors.orange;
-    if (name.contains('pink')) return Colors.pink;
-    if (name.contains('brown')) return Colors.brown;
-    return Colors.transparent;
+  Future<void> _toggleProductEnabled(Product product, bool value) async {
+    // Optional status update logic placeholder
   }
 
   @override
@@ -147,7 +81,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Catalog Management',
+                  'Product Catalog',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -155,7 +89,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ),
                 ),
                 Text(
-                  'Control your product visibility and inventory',
+                  'Manage stitchable garments, custom pricing, and size parameters',
                   style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                 ),
               ],
@@ -192,53 +126,47 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               )
             : _products.isEmpty
-            ? const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(50.0),
-                  child: Text('No products in catalog.'),
-                ),
-              )
-            : LayoutBuilder(
-                builder: (context, constraints) {
-                  final isMobile = constraints.maxWidth < 600;
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 400,
-                      mainAxisExtent: isMobile ? 340 : 380,
-                      crossAxisSpacing: 20,
-                      mainAxisSpacing: 20,
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(50.0),
+                      child: Text('No products registered in catalog.'),
                     ),
-                    itemCount: _products.length,
-                    itemBuilder: (context, index) {
-                      return _buildProductCard(_products[index]);
+                  )
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isMobile = constraints.maxWidth < 600;
+                      return GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 450,
+                          mainAxisExtent: isMobile ? 320 : 350,
+                          crossAxisSpacing: 20,
+                          mainAxisSpacing: 20,
+                        ),
+                        itemCount: _products.length,
+                        itemBuilder: (context, index) {
+                          return _buildProductCard(_products[index]);
+                        },
+                      );
                     },
-                  );
-                },
-              ),
+                  ),
       ],
     );
   }
 
-  Widget _buildProductCard(Map<String, dynamic> product) {
-    bool isEnabled = product['is_enabled'] ?? true;
+  Widget _buildProductCard(Product product) {
+    bool isEnabled = product.isActive;
     final isMobile = MediaQuery.of(context).size.width < 600;
-    final categoryName = product['categories'] != null
-        ? (product['categories']['name'] ?? 'Uncategorized')
-        : 'Uncategorized';
-    final priceStr = product['price']?.toString() ?? '0';
-    final imageUrl = product['image_url']?.toString() ?? '';
-    final colorVal = product['color']?.toString() ?? '';
-    final typeVal = product['type']?.toString() ?? '';
 
     return Container(
+      padding: EdgeInsets.all(isMobile ? 12 : 16),
       decoration: BoxDecoration(
         color: isEnabled ? Colors.white : Colors.grey[50],
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withOpacity(0.02),
             blurRadius: 15,
             offset: const Offset(0, 8),
           ),
@@ -249,254 +177,206 @@ class _ProductsScreenState extends State<ProductsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            flex: 5,
-            child: Container(
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-              ),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: ClipRRect(
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(20),
-                      ),
-                      child: imageUrl.isNotEmpty
-                          ? Image.network(
-                              imageUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  _buildFallbackImage(),
-                            )
-                          : _buildFallbackImage(),
-                    ),
-                  ),
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: PopupMenuButton<String>(
-                      onSelected: (val) {
-                        if (val == 'edit') {
-                          _showProductDialog(product: product);
-                        } else if (val == 'delete') {
-                          _deleteProduct(product);
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        const PopupMenuItem(
-                          value: 'edit',
-                          child: Text('Edit Product'),
-                        ),
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Text(
-                            'Delete Product',
-                            style: TextStyle(color: Colors.red),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: isMobile ? 100 : 120,
+                    height: double.infinity,
+                    color: Colors.grey[100],
+                    child: product.productImage.isNotEmpty
+                        ? Image.network(
+                            product.productImage,
+                            fit: BoxFit.cover,
+                            errorBuilder: (ctx, err, stack) => const Center(
+                              child: Icon(Icons.image_not_supported_outlined, color: Colors.grey),
+                            ),
+                          )
+                        : const Center(
+                            child: Icon(Icons.image_outlined, color: Colors.grey),
                           ),
-                        ),
-                      ],
-                      icon: const CircleAvatar(
-                        backgroundColor: Colors.white,
-                        radius: 16,
-                        child: Icon(
-                          Icons.more_vert,
-                          color: Colors.grey,
-                          size: 18,
-                        ),
-                      ),
-                    ),
                   ),
-                  Positioned(
-                    bottom: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '₹$priceStr',
-                        style: const TextStyle(
-                          color: Color(0xFF6A1B9A),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 5,
-            child: Padding(
-              padding: EdgeInsets.all(isMobile ? 12.0 : 16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        categoryName.toUpperCase(),
-                        style: const TextStyle(
-                          color: Color(0xFF6A1B9A),
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF6A1B9A).withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              product.categoryName.toUpperCase(),
+                              style: const TextStyle(
+                                color: Color(0xFF6A1B9A),
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          PopupMenuButton<String>(
+                            onSelected: (val) {
+                              if (val == 'edit') {
+                                _showProductDialog(product: product);
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                            ],
+                            icon: const Icon(Icons.more_vert, color: Colors.grey, size: 20),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        product['name'] ?? '',
+                        product.productName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                       ),
-                      const SizedBox(height: 6),
-                      // Type and Color info
-                      Row(
-                        children: [
-                          if (typeVal.isNotEmpty) ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.grey[100],
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                typeVal.toUpperCase(),
-                                style: TextStyle(
-                                  color: Colors.grey[600],
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          if (colorVal.isNotEmpty) ...[
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: _parseColor(colorVal),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.grey[300]!,
-                                  width: 0.5,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              colorVal,
-                              style: TextStyle(
-                                color: Colors.grey[600],
-                                fontSize: 10,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 6),
                       Text(
-                        product['description'] ?? 'No description available.',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        product.productCode,
                         style: TextStyle(color: Colors.grey[500], fontSize: 11),
                       ),
-                    ],
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
+                      const SizedBox(height: 6),
                       Text(
-                        isEnabled ? 'Listed' : 'Paused',
-                        style: TextStyle(
-                          color: isEnabled ? Colors.green : Colors.grey,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        product.subCategoryName,
+                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
                       ),
-                      Transform.scale(
-                        scale: 0.7,
-                        child: Switch(
-                          value: isEnabled,
-                          onChanged: (val) =>
-                              _toggleProductEnabled(product, val),
-                          activeColor: const Color(0xFF6A1B9A),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Stitching: ₹${product.stitchingPrice}',
+                        style: const TextStyle(
+                          color: Color(0xFF6A1B9A),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
                         ),
                       ),
                     ],
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 20),
+          // Product Details (Fabric & Est. Days)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Fabric: ${product.fabricDetails}',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              Text(
+                'Est: ${product.estimatedDeliveryDays} Days',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Sizes display
+          if (product.productSize.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: product.productSize.map((size) {
+                  return Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey[300]!),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      size.sizeCode,
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                    ),
+                  );
+                }).toList(),
               ),
             ),
+          ],
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                isEnabled ? 'ACTIVE' : 'DISABLED',
+                style: TextStyle(
+                  color: isEnabled ? Colors.green : Colors.red,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Transform.scale(
+                scale: 0.7,
+                child: Switch(
+                  value: isEnabled,
+                  onChanged: (val) => _toggleProductEnabled(product, val),
+                  activeColor: const Color(0xFF6A1B9A),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFallbackImage() {
-    return Container(
-      color: const Color(0xFF6A1B9A).withOpacity(0.05),
-      child: Center(
-        child: Icon(
-          Icons.checkroom_rounded,
-          size: 50,
-          color: const Color(0xFF6A1B9A).withOpacity(0.2),
-        ),
-      ),
-    );
-  }
-
-  void _showProductDialog({Map<String, dynamic>? product}) {
+  void _showProductDialog({Product? product}) {
     final isEditing = product != null;
     final nameController = TextEditingController(
-      text: isEditing ? product['name'] : '',
+      text: isEditing ? product.productName : '',
     );
     final priceController = TextEditingController(
-      text: isEditing ? product['price']?.toString() : '',
+      text: isEditing ? product.productPrice : '0',
+    );
+    final stitchingPriceController = TextEditingController(
+      text: isEditing ? product.stitchingPrice : '899',
     );
     final descController = TextEditingController(
-      text: isEditing ? product['description'] : '',
+      text: isEditing ? product.description : '',
     );
     final fabricController = TextEditingController(
-      text: isEditing ? product['fabric'] : '',
+      text: isEditing ? product.fabricDetails : '',
     );
-    final imageController = TextEditingController(
-      text: isEditing ? product['image_url'] ?? '' : '',
-    );
-    final colorController = TextEditingController(
-      text: isEditing ? product['color'] ?? '' : '',
-    );
-    final typeController = TextEditingController(
-      text: isEditing ? product['type'] ?? '' : '',
+    final estDeliveryDaysController = TextEditingController(
+      text: isEditing ? product.estimatedDeliveryDays.toString() : '6',
     );
 
     String? selectedCategoryId = isEditing
-        ? product['category_id']?.toString()
-        : (_categories.isNotEmpty ? _categories.first['id'].toString() : null);
+        ? product.categoryId
+        : (_categories.isNotEmpty ? _categories.first.id : null);
 
-    List<String> selectedSizes = isEditing
-        ? List<String>.from(product['sizes'] ?? [])
+    String? selectedSubCategoryId = isEditing
+        ? product.subCategoryId
+        : null;
+
+    String selectedProductType = isEditing ? product.productType : 'STITCHING_SERVICE';
+
+    List<String> selectedSizeIds = isEditing
+        ? product.productSize.map((s) => s.sizeId).toList()
         : [];
+
+    List<String> selectedMeasurementIds = isEditing
+        ? product.productMeasurements.map((m) => m.measurementId).toList()
+        : [];
+
+    Uint8List? mainImageBytes;
+    String? mainImageFileName;
+    List<Uint8List> galleryImages = [];
+    List<String> galleryImageFileNames = [];
+
+    final ImagePicker picker = ImagePicker();
 
     showGeneralDialog(
       context: context,
@@ -519,520 +399,373 @@ class _ProductsScreenState extends State<ProductsScreen> {
               contentPadding: EdgeInsets.zero,
               content: StatefulBuilder(
                 builder: (context, setDialogState) {
-                  // Listen to image URL changes to update preview
-                  imageController.addListener(() {
-                    if (mounted) {
-                      setDialogState(() {});
-                    }
-                  });
+                  // Filter subcategories dynamically based on selected Category ID
+                  final filteredSubCategories = _subCategories
+                      .where((sc) => sc.categoryId == selectedCategoryId)
+                      .toList();
+
+                  // Auto select first subcategory in list if current selection is invalid
+                  if (selectedSubCategoryId != null &&
+                      !filteredSubCategories.any((sc) => sc.id == selectedSubCategoryId)) {
+                    selectedSubCategoryId = null;
+                  }
+                  if (selectedSubCategoryId == null && filteredSubCategories.isNotEmpty) {
+                    selectedSubCategoryId = filteredSubCategories.first.id;
+                  }
 
                   return Container(
                     width: MediaQuery.of(context).size.width * 0.9,
-                    constraints: const BoxConstraints(maxWidth: 800),
+                    constraints: const BoxConstraints(maxWidth: 800, maxHeight: 850),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(24),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF6A1B9A),
-                              borderRadius: BorderRadius.vertical(
-                                top: Radius.circular(20),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  isEditing
-                                      ? Icons.edit_note_rounded
-                                      : Icons.add_circle_outline_rounded,
-                                  color: Colors.white,
-                                  size: 28,
-                                ),
-                                const SizedBox(width: 16),
-                                Text(
-                                  isEditing
-                                      ? 'Edit Product'
-                                      : 'Add New Product',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF6A1B9A),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(20),
                             ),
                           ),
-                          Padding(
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.inventory_2_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                              const SizedBox(width: 16),
+                              Text(
+                                isEditing ? 'Edit Catalog Product' : 'Add Catalog Product',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: SingleChildScrollView(
                             padding: const EdgeInsets.all(24),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Flex(
-                                  direction:
-                                      MediaQuery.of(context).size.width < 900
-                                      ? Axis.vertical
-                                      : Axis.horizontal,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                Row(
                                   children: [
                                     Expanded(
-                                      flex:
-                                          MediaQuery.of(context).size.width <
-                                              900
-                                          ? 0
-                                          : 1,
-                                      child: Column(
-                                        children: [
-                                          _buildField(
-                                            'Product Title',
-                                            'e.g. Slim Fit Blazer',
-                                            nameController,
-                                            icon: Icons.title_rounded,
+                                      child: _buildDropdownField<String>(
+                                        label: 'Product Type',
+                                        value: selectedProductType,
+                                        items: const [
+                                          DropdownMenuItem(
+                                            value: 'STITCHING_SERVICE',
+                                            child: Text('Stitching Service'),
                                           ),
-                                          const SizedBox(height: 16),
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: _buildField(
-                                                  'Price (INR)',
-                                                  'e.g. 5500',
-                                                  priceController,
-                                                  icon: Icons.payments_outlined,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 16),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    const Text(
-                                                      'Category',
-                                                      style: TextStyle(
-                                                        fontSize: 12,
-                                                        fontWeight:
-                                                            FontWeight.bold,
-                                                        color: Color(
-                                                          0xFF333333,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(height: 8),
-                                                    DropdownButtonFormField<
-                                                      String
-                                                    >(
-                                                      decoration: InputDecoration(
-                                                        filled: true,
-                                                        fillColor:
-                                                            Colors.grey[50],
-                                                        contentPadding:
-                                                            const EdgeInsets.symmetric(
-                                                              horizontal: 16,
-                                                              vertical: 12,
-                                                            ),
-                                                        border: OutlineInputBorder(
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                12,
-                                                              ),
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Colors
-                                                                    .grey[200]!,
-                                                              ),
-                                                        ),
-                                                        enabledBorder:
-                                                            OutlineInputBorder(
-                                                              borderRadius:
-                                                                  BorderRadius.circular(
-                                                                    12,
-                                                                  ),
-                                                              borderSide: BorderSide(
-                                                                color: Colors
-                                                                    .grey[200]!,
-                                                              ),
-                                                            ),
-                                                      ),
-                                                      value: selectedCategoryId,
-                                                      items: _categories
-                                                          .map(
-                                                            (
-                                                              c,
-                                                            ) => DropdownMenuItem<String>(
-                                                              value: c['id']
-                                                                  .toString(),
-                                                              child: Text(
-                                                                c['name'] ?? '',
-                                                                style:
-                                                                    const TextStyle(
-                                                                      fontSize:
-                                                                          13,
-                                                                    ),
-                                                              ),
-                                                            ),
-                                                          )
-                                                          .toList(),
-                                                      onChanged: (val) {
-                                                        setDialogState(() {
-                                                          selectedCategoryId =
-                                                              val;
-                                                        });
-                                                      },
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 16),
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: _buildField(
-                                                  'Garment Type',
-                                                  'e.g. Blazer, Shirt, Lehenga',
-                                                  typeController,
-                                                  icon:
-                                                      Icons.checkroom_outlined,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 16),
-                                              Expanded(
-                                                child: _buildField(
-                                                  'Color (Name or Hex)',
-                                                  'e.g. Navy Blue, #000080',
-                                                  colorController,
-                                                  icon: Icons.palette_outlined,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 16),
-                                          _buildField(
-                                            'Description',
-                                            'Craftsmanship details...',
-                                            descController,
-                                            isLong: true,
+                                          DropdownMenuItem(
+                                            value: 'READY_MADE',
+                                            child: Text('Ready-made Clothing'),
                                           ),
                                         ],
-                                      ),
-                                    ),
-                                    if (MediaQuery.of(context).size.width >=
-                                        900)
-                                      const SizedBox(width: 32),
-                                    if (MediaQuery.of(context).size.width < 900)
-                                      const SizedBox(height: 24),
-                                    Flexible(
-                                      flex:
-                                          MediaQuery.of(context).size.width <
-                                              900
-                                          ? 0
-                                          : 1,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          _buildField(
-                                            'Fabric Details',
-                                            'e.g. 100% Wool',
-                                            fabricController,
-                                            icon: Icons.texture_rounded,
-                                          ),
-                                          const SizedBox(height: 16),
-                                          _buildField(
-                                            'Product Image URL',
-                                            'https://images.unsplash.com/...',
-                                            imageController,
-                                            icon: Icons.image_rounded,
-                                          ),
-                                          const SizedBox(height: 8),
-                                          TextButton.icon(
-                                            onPressed: () async {
-                                              try {
-                                                final picker = ImagePicker();
-                                                final XFile? image =
-                                                    await picker.pickImage(
-                                                      source:
-                                                          ImageSource.gallery,
-                                                      imageQuality: 85,
-                                                    );
-                                                if (image != null) {
-                                                  final bytes = await image
-                                                      .readAsBytes();
-                                                  if (mounted) {
-                                                    ScaffoldMessenger.of(
-                                                      context,
-                                                    ).showSnackBar(
-                                                      const SnackBar(
-                                                        content: Text(
-                                                          'Uploading selected image to storage...',
-                                                        ),
-                                                        duration: Duration(
-                                                          seconds: 2,
-                                                        ),
-                                                      ),
-                                                    );
-                                                  }
-                                                  final publicUrl =
-                                                      await SupabaseService()
-                                                          .uploadProductImage(
-                                                            image.name,
-                                                            bytes,
-                                                          );
-                                                  imageController.text =
-                                                      ""; // publicUrl;
-                                                  setDialogState(() {});
-                                                }
-                                              } catch (e) {
-                                                if (mounted) {
-                                                  ScaffoldMessenger.of(
-                                                    context,
-                                                  ).showSnackBar(
-                                                    SnackBar(
-                                                      content: Text(
-                                                        'Failed to pick/upload image: $e',
-                                                      ),
-                                                      backgroundColor:
-                                                          Colors.redAccent,
-                                                    ),
-                                                  );
-                                                }
-                                              }
-                                            },
-                                            icon: const Icon(
-                                              Icons.photo_library_outlined,
-                                              size: 16,
-                                            ),
-                                            label: const Text(
-                                              'Or Upload from Gallery',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                            style: TextButton.styleFrom(
-                                              foregroundColor: const Color(
-                                                0xFF6A1B9A,
-                                              ),
-                                              padding: EdgeInsets.zero,
-                                              minimumSize: Size.zero,
-                                              tapTargetSize:
-                                                  MaterialTapTargetSize
-                                                      .shrinkWrap,
-                                            ),
-                                          ),
-                                          if (imageController.text
-                                              .trim()
-                                              .isNotEmpty) ...[
-                                            const SizedBox(height: 12),
-                                            const Text(
-                                              'Image Preview',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold,
-                                                color: Colors.grey,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 6),
-                                            ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              child: Image.network(
-                                                imageController.text.trim(),
-                                                height: 100,
-                                                width: double.infinity,
-                                                fit: BoxFit.cover,
-                                                errorBuilder:
-                                                    (
-                                                      ctx,
-                                                      err,
-                                                      stack,
-                                                    ) => Container(
-                                                      height: 100,
-                                                      color: Colors.grey[100],
-                                                      child: const Center(
-                                                        child: Icon(
-                                                          Icons
-                                                              .broken_image_outlined,
-                                                          color: Colors.grey,
-                                                        ),
-                                                      ),
-                                                    ),
-                                              ),
-                                            ),
-                                          ],
-                                          const SizedBox(height: 24),
-                                          const Text(
-                                            'Available Sizes',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 12),
-                                          Wrap(
-                                            spacing: 8,
-                                            runSpacing: 8,
-                                            children:
-                                                [
-                                                  'XS',
-                                                  'S',
-                                                  'M',
-                                                  'L',
-                                                  'XL',
-                                                  'XXL',
-                                                  'Custom',
-                                                ].map((size) {
-                                                  final isSelected =
-                                                      selectedSizes.contains(
-                                                        size,
-                                                      );
-                                                  return FilterChip(
-                                                    label: Text(size),
-                                                    selected: isSelected,
-                                                    onSelected: (val) {
-                                                      setDialogState(() {
-                                                        if (val) {
-                                                          selectedSizes.add(
-                                                            size,
-                                                          );
-                                                        } else {
-                                                          selectedSizes.remove(
-                                                            size,
-                                                          );
-                                                        }
-                                                      });
-                                                    },
-                                                    selectedColor: const Color(
-                                                      0xFF6A1B9A,
-                                                    ).withOpacity(0.1),
-                                                    checkmarkColor: const Color(
-                                                      0xFF6A1B9A,
-                                                    ),
-                                                    shape: RoundedRectangleBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            8,
-                                                          ),
-                                                    ),
-                                                  );
-                                                }).toList(),
-                                          ),
-                                        ],
+                                        onChanged: (val) {
+                                          if (val != null) {
+                                            setDialogState(() {
+                                              selectedProductType = val;
+                                            });
+                                          }
+                                        },
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 32),
-                                const Divider(),
-                                const SizedBox(height: 24),
+                                const SizedBox(height: 16),
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
                                   children: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(context),
-                                      style: TextButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 24,
-                                          vertical: 20,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        'Discard',
-                                        style: TextStyle(
-                                          color: Colors.grey[600],
-                                        ),
+                                    Expanded(
+                                      child: _buildDropdownField<String>(
+                                        label: 'Category',
+                                        value: selectedCategoryId,
+                                        items: _categories.map((cat) {
+                                          return DropdownMenuItem(
+                                            value: cat.id,
+                                            child: Text(cat.categoryName),
+                                          );
+                                        }).toList(),
+                                        onChanged: (val) {
+                                          if (val != null) {
+                                            setDialogState(() {
+                                              selectedCategoryId = val;
+                                              selectedSubCategoryId = null; // trigger re-select
+                                            });
+                                          }
+                                        },
                                       ),
                                     ),
                                     const SizedBox(width: 16),
-                                    ElevatedButton(
-                                      onPressed: () async {
-                                        if (nameController.text.isNotEmpty &&
-                                            selectedCategoryId != null) {
-                                          final payload = {
-                                            'name': nameController.text.trim(),
-                                            'price':
-                                                double.tryParse(
-                                                  priceController.text,
-                                                ) ??
-                                                0.0,
-                                            'category_id': selectedCategoryId,
-                                            'description': descController.text
-                                                .trim(),
-                                            'fabric': fabricController.text
-                                                .trim(),
-                                            'image_url': imageController.text
-                                                .trim(),
-                                            'color': colorController.text
-                                                .trim(),
-                                            'type': typeController.text.trim(),
-                                            'sizes': selectedSizes,
-                                            'is_enabled': isEditing
-                                                ? (product['is_enabled'] ??
-                                                      true)
-                                                : true,
-                                          };
-                                          try {
-                                            if (isEditing) {
-                                              /*
-                                              await SupabaseService()
-                                                  .updateProduct(
-                                                      product['id'].toString(),
-                                                      payload);
-                                              */
-                                            } else {
-                                              // await SupabaseService()
-                                              //     .createProduct(payload);
-                                            }
-                                            _loadData();
-                                            if (mounted) {
-                                              Navigator.pop(context);
-                                            }
-                                          } catch (e) {
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  'Failed to save product: $e',
-                                                ),
-                                                backgroundColor:
-                                                    Colors.redAccent,
-                                                behavior:
-                                                    SnackBarBehavior.floating,
-                                              ),
-                                            );
-                                          }
-                                        }
-                                      },
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(
-                                          0xFF6A1B9A,
-                                        ),
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 40,
-                                          vertical: 20,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                        elevation: 0,
+                                    Expanded(
+                                      child: _buildDropdownField<String>(
+                                        label: 'Sub-Category',
+                                        value: selectedSubCategoryId,
+                                        items: filteredSubCategories.map((scat) {
+                                          return DropdownMenuItem(
+                                            value: scat.id,
+                                            child: Text(scat.subCategoryName),
+                                          );
+                                        }).toList(),
+                                        onChanged: (val) {
+                                          setDialogState(() {
+                                            selectedSubCategoryId = val;
+                                          });
+                                        },
                                       ),
-                                      child: Text(
-                                        isEditing
-                                            ? 'Update Listing'
-                                            : 'Publish Product',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.shopping_bag_outlined,
+                                        'Product Name',
+                                        'e.g. Men\'s Premium Shirt',
+                                        nameController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.edit_note_outlined,
+                                        'Fabric Details',
+                                        'e.g. Cotton Blend',
+                                        fabricController,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.currency_rupee,
+                                        'Product Price',
+                                        '0.00',
+                                        priceController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.cut_outlined,
+                                        'Stitching Price',
+                                        '899.00',
+                                        stitchingPriceController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.local_shipping_outlined,
+                                        'Est. Delivery Days',
+                                        '6',
+                                        estDeliveryDaysController,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                _buildDialogField(
+                                  Icons.description_outlined,
+                                  'Description',
+                                  'Describe the product features...',
+                                  descController,
+                                ),
+                                const SizedBox(height: 24),
+                                const Text(
+                                  'Available Sizes',
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: _availableSizes.map((sizeData) {
+                                    final isSelected = selectedSizeIds.contains(sizeData.id);
+                                    return FilterChip(
+                                      label: Text(sizeData.sizeCode),
+                                      selected: isSelected,
+                                      onSelected: (val) {
+                                        setDialogState(() {
+                                          if (val) {
+                                            selectedSizeIds.add(sizeData.id);
+                                          } else {
+                                            selectedSizeIds.remove(sizeData.id);
+                                          }
+                                        });
+                                      },
+                                      selectedColor: const Color(0xFF6A1B9A).withOpacity(0.1),
+                                      checkmarkColor: const Color(0xFF6A1B9A),
+                                    );
+                                  }).toList(),
+                                ),
+                                const SizedBox(height: 24),
+                                const Text(
+                                  'Measurement Parameters Required',
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: _availableMeasurements.map((meas) {
+                                    final isSelected = selectedMeasurementIds.contains(meas.id);
+                                    return FilterChip(
+                                      label: Text(meas.measurementName),
+                                      selected: isSelected,
+                                      onSelected: (val) {
+                                        setDialogState(() {
+                                          if (val) {
+                                            selectedMeasurementIds.add(meas.id);
+                                          } else {
+                                            selectedMeasurementIds.remove(meas.id);
+                                          }
+                                        });
+                                      },
+                                      selectedColor: const Color(0xFF6A1B9A).withOpacity(0.1),
+                                      checkmarkColor: const Color(0xFF6A1B9A),
+                                    );
+                                  }).toList(),
+                                ),
+                                const SizedBox(height: 24),
+                                // Image Upload Section
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'Product Main Image',
+                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          if (mainImageBytes != null)
+                                            ClipRRect(
+                                              borderRadius: BorderRadius.circular(10),
+                                              child: Image.memory(
+                                                mainImageBytes!,
+                                                height: 120,
+                                                width: 120,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            )
+                                          else if (isEditing && product.productImage.isNotEmpty)
+                                            ClipRRect(
+                                              borderRadius: BorderRadius.circular(10),
+                                              child: Image.network(
+                                                product.productImage,
+                                                height: 120,
+                                                width: 120,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            )
+                                          else
+                                            Container(
+                                              height: 120,
+                                              width: 120,
+                                              decoration: BoxDecoration(
+                                                color: Colors.grey[200],
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              child: const Icon(Icons.image_outlined, size: 40, color: Colors.grey),
+                                            ),
+                                          const SizedBox(height: 8),
+                                          ElevatedButton.icon(
+                                            onPressed: () async {
+                                              final XFile? file = await picker.pickImage(source: ImageSource.gallery);
+                                              if (file != null) {
+                                                final bytes = await file.readAsBytes();
+                                                setDialogState(() {
+                                                  mainImageBytes = bytes;
+                                                  mainImageFileName = file.name;
+                                                });
+                                              }
+                                            },
+                                            icon: const Icon(Icons.photo_library_outlined, size: 16),
+                                            label: const Text('Select Main Image', style: TextStyle(fontSize: 11)),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: const Color(0xFF6A1B9A),
+                                              foregroundColor: Colors.white,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 24),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'Product Gallery Images',
+                                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          if (galleryImages.isNotEmpty)
+                                            Wrap(
+                                              spacing: 8,
+                                              runSpacing: 8,
+                                              children: galleryImages.map((bytes) {
+                                                return ClipRRect(
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  child: Image.memory(
+                                                    bytes,
+                                                    height: 50,
+                                                    width: 50,
+                                                    fit: BoxFit.cover,
+                                                  ),
+                                                );
+                                              }).toList(),
+                                            )
+                                          else
+                                            Container(
+                                              height: 50,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text('No gallery images selected.', style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+                                            ),
+                                          const SizedBox(height: 8),
+                                          ElevatedButton.icon(
+                                            onPressed: () async {
+                                              final List<XFile> files = await picker.pickMultiImage();
+                                              if (files.isNotEmpty) {
+                                                final List<Uint8List> allBytes = [];
+                                                final List<String> allNames = [];
+                                                for (var file in files) {
+                                                  final bytes = await file.readAsBytes();
+                                                  allBytes.add(bytes);
+                                                  allNames.add(file.name);
+                                                }
+                                                setDialogState(() {
+                                                  galleryImages = allBytes;
+                                                  galleryImageFileNames = allNames;
+                                                });
+                                              }
+                                            },
+                                            icon: const Icon(Icons.collections_outlined, size: 16),
+                                            label: const Text('Select Gallery', style: TextStyle(fontSize: 11)),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: const Color(0xFF6A1B9A),
+                                              foregroundColor: Colors.white,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
@@ -1040,8 +773,96 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               ],
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                        const Divider(height: 1),
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: Text('Cancel', style: TextStyle(color: Colors.grey[600])),
+                              ),
+                              const SizedBox(width: 12),
+                              ElevatedButton(
+                                onPressed: () async {
+                                  if (nameController.text.isEmpty) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Please enter product name')),
+                                    );
+                                    return;
+                                  }
+                                  if (selectedSubCategoryId == null) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Please select sub-category')),
+                                    );
+                                    return;
+                                  }
+                                  if (!isEditing && mainImageBytes == null) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('Please select a main product image')),
+                                    );
+                                    return;
+                                  }
+
+                                  try {
+                                    // Construct sizes json array string e.g. [{"sizeId":"..."}]
+                                    final List<Map<String, String>> sizesPayload = selectedSizeIds
+                                        .map((id) => {'sizeId': id})
+                                        .toList();
+                                    final String sizesJson = jsonEncode(sizesPayload);
+
+                                    // Construct measurements json array string e.g. [{"measurementId":"..."}]
+                                    final List<Map<String, String>> measurementsPayload = selectedMeasurementIds
+                                        .map((id) => {'measurementId': id})
+                                        .toList();
+                                    final String measurementsJson = jsonEncode(measurementsPayload);
+
+                                    if (isEditing) {
+                                      // Edit logic placeholder
+                                    } else {
+                                      await AdminService().createProduct(
+                                        categoryId: selectedCategoryId!,
+                                        subCategoryId: selectedSubCategoryId!,
+                                        productName: nameController.text.trim(),
+                                        description: descController.text.trim(),
+                                        productPrice: double.tryParse(priceController.text) ?? 0.0,
+                                        stitchingPrice: double.tryParse(stitchingPriceController.text) ?? 899.0,
+                                        fabricDetails: fabricController.text.trim(),
+                                        estimatedDeliveryDays: int.tryParse(estDeliveryDaysController.text) ?? 6,
+                                        productSizesJson: sizesJson,
+                                        productMeasurementsJson: measurementsJson,
+                                        productType: selectedProductType,
+                                        productImageBytes: mainImageBytes!,
+                                        productImageFileName: mainImageFileName ?? 'image.png',
+                                        galleryImagesBytes: galleryImages,
+                                        galleryImagesFileNames: galleryImageFileNames,
+                                      );
+                                    }
+                                    _loadData();
+                                    if (mounted) Navigator.pop(context);
+                                  } catch (e) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Failed to save product: $e'),
+                                        backgroundColor: Colors.redAccent,
+                                      ),
+                                    );
+                                  }
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF6A1B9A),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                                child: Text(isEditing ? 'Save Changes' : 'Create Product', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 },
@@ -1053,12 +874,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
   }
 
-  Widget _buildField(
-    String label,
-    String hint,
-    TextEditingController controller, {
-    IconData? icon,
-    bool isLong = false,
+  Widget _buildDropdownField<T>({
+    required String label,
+    required T? value,
+    required List<DropdownMenuItem<T>> items,
+    required void Function(T?) onChanged,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1072,22 +892,59 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        TextField(
-          controller: controller,
-          maxLines: isLong ? 4 : 1,
+        DropdownButtonFormField<T>(
+          value: value,
           decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(color: Colors.grey[400], fontSize: 13),
-            prefixIcon: icon != null
-                ? Icon(
-                    icon,
-                    size: 18,
-                    color: const Color(0xFF6A1B9A).withOpacity(0.5),
-                  )
-                : null,
             filled: true,
             fillColor: Colors.grey[50],
-            contentPadding: const EdgeInsets.all(16),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[200]!),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey[200]!),
+            ),
+          ),
+          items: items,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDialogField(
+    IconData icon,
+    String label,
+    String hint,
+    TextEditingController ctrl,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF333333),
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: ctrl,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
+            prefixIcon: Icon(
+              icon,
+              size: 18,
+              color: const Color(0xFF6A1B9A).withOpacity(0.5),
+            ),
+            filled: true,
+            fillColor: Colors.grey[50],
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(color: Colors.grey[200]!),

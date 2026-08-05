@@ -1,4 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../models/category_model.dart';
+import '../services/admin_service.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
@@ -8,7 +14,7 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
-  List<Map<String, dynamic>> _categories = [];
+  List<Category> _categories = [];
   bool _isLoading = true;
 
   @override
@@ -20,90 +26,28 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Future<void> _loadCategories() async {
     setState(() => _isLoading = true);
     try {
-      // final data = await SupabaseService().getCategories();
-      final data = <Map<String, dynamic>>[];
+      final data = await AdminService().getCategories();
       setState(() {
         _categories = data;
         _isLoading = false;
       });
     } catch (e) {
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to load categories: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load categories: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
-  IconData _getIconData(String name) {
-    switch (name) {
-      case 'shopping_bag':
-        return Icons.shopping_bag;
-      case 'checkroom':
-        return Icons.checkroom;
-      case 'dry_cleaning':
-        return Icons.dry_cleaning;
-      case 'style':
-        return Icons.style;
-      case 'man_rounded':
-        return Icons.man_rounded;
-      case 'woman_rounded':
-        return Icons.woman_rounded;
-      case 'celebration_rounded':
-        return Icons.celebration_rounded;
-      case 'watch_rounded':
-        return Icons.watch_rounded;
-      case 'business_center_rounded':
-        return Icons.business_center_rounded;
-      default:
-        return Icons.category_rounded;
-    }
-  }
-
-  String _getIconName(IconData icon) {
-    if (icon == Icons.shopping_bag) return 'shopping_bag';
-    if (icon == Icons.checkroom) return 'checkroom';
-    if (icon == Icons.dry_cleaning) return 'dry_cleaning';
-    if (icon == Icons.style) return 'style';
-    if (icon == Icons.man_rounded) return 'man_rounded';
-    if (icon == Icons.woman_rounded) return 'woman_rounded';
-    if (icon == Icons.celebration_rounded) return 'celebration_rounded';
-    if (icon == Icons.watch_rounded) return 'watch_rounded';
-    if (icon == Icons.business_center_rounded) return 'business_center_rounded';
-    return 'category_rounded';
-  }
-
-  Color _getColor(String hex) {
-    try {
-      final hexColor = hex.replaceAll('#', '');
-      return Color(int.parse('FF$hexColor', radix: 16));
-    } catch (e) {
-      return Colors.purple;
-    }
-  }
-
-  String _getHexColor(Color color) {
-    return '#${color.value.toRadixString(16).padLeft(8, '0').substring(2)}';
-  }
-
-  Future<void> _toggleEnabled(Map<String, dynamic> category, bool value) async {
-    try {
-      // await SupabaseService().updateCategory(category['id'].toString(), {
-      //   'is_enabled': value,
-      // });
-      _loadCategories();
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to update status: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
+  Future<void> _toggleEnabled(Category category, bool value) async {
+    // Logic to be implemented with new API
+    _loadCategories();
   }
 
   @override
@@ -182,12 +126,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
   }
 
-  Widget _buildCategoryCard(Map<String, dynamic> category) {
-    final isEnabled = category['is_enabled'] ?? true;
+  Widget _buildCategoryCard(Category category) {
+    final isEnabled = category.isActive;
     final isMobile = MediaQuery.of(context).size.width < 600;
-    final color = _getColor(category['color_hex'] ?? '9C27B0');
-    final icon = _getIconData(category['icon_name'] ?? 'shopping_bag');
-    final itemsCount = category['items_count'] ?? 0;
+    // final color = _getColor(category['color_hex'] ?? '9C27B0');
+    // final icon = _getIconData(category['icon_name'] ?? 'shopping_bag');
+    const color = Colors.purple;
+    const icon = Icons.category_rounded;
+    // final itemsCount = category['items_count'] ?? 0;
+    const itemsCount = 0;
 
     return Container(
       padding: EdgeInsets.all(isMobile ? 15 : 20),
@@ -219,11 +166,22 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       color: color.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(icon, color: color, size: isMobile ? 22 : 26),
+                    child: category.categoryImage.isNotEmpty
+                        ? Image.network(
+                            category.categoryImage,
+                            width: 26,
+                            height: 26,
+                            errorBuilder: (context, error, stackTrace) => Icon(
+                              icon,
+                              color: color,
+                              size: isMobile ? 22 : 26,
+                            ),
+                          )
+                        : Icon(icon, color: color, size: isMobile ? 22 : 26),
                   ),
                   SizedBox(height: isMobile ? 10 : 15),
                   Text(
-                    category['name'] ?? '',
+                    category.categoryName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -315,18 +273,15 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
   }
 
-  void _showCategoryDialog({Map<String, dynamic>? category}) {
+  void _showCategoryDialog({Category? category}) {
     final isEditing = category != null;
     final nameController = TextEditingController(
-      text: isEditing ? category['name'] : '',
+      text: isEditing ? category.categoryName : '',
     );
 
-    IconData selectedIcon = isEditing
-        ? _getIconData(category['icon_name'] ?? 'shopping_bag')
-        : Icons.shopping_bag;
-    Color selectedColor = isEditing
-        ? _getColor(category['color_hex'] ?? '9C27B0')
-        : Colors.purple;
+    Uint8List? selectedImageBytes;
+    String? selectedImageName;
+    final ImagePicker picker = ImagePicker();
 
     showGeneralDialog(
       context: context,
@@ -414,56 +369,72 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           ),
                           const SizedBox(height: 25),
                           const Text(
-                            'Select Visual Identity',
+                            'Category Image',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: Colors.grey,
                             ),
                           ),
                           const SizedBox(height: 15),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          Center(
+                            child: Column(
                               children: [
-                                _enhancedIconPicker(
-                                  Icons.shopping_bag,
-                                  Colors.purple,
-                                  selectedIcon == Icons.shopping_bag,
-                                  () => setDialogState(() {
-                                    selectedIcon = Icons.shopping_bag;
-                                    selectedColor = Colors.purple;
-                                  }),
-                                ),
-                                const SizedBox(width: 10),
-                                _enhancedIconPicker(
-                                  Icons.checkroom,
-                                  Colors.blue,
-                                  selectedIcon == Icons.checkroom,
-                                  () => setDialogState(() {
-                                    selectedIcon = Icons.checkroom;
-                                    selectedColor = Colors.blue;
-                                  }),
-                                ),
-                                const SizedBox(width: 10),
-                                _enhancedIconPicker(
-                                  Icons.dry_cleaning,
-                                  Colors.pink,
-                                  selectedIcon == Icons.dry_cleaning,
-                                  () => setDialogState(() {
-                                    selectedIcon = Icons.dry_cleaning;
-                                    selectedColor = Colors.pink;
-                                  }),
-                                ),
-                                const SizedBox(width: 10),
-                                _enhancedIconPicker(
-                                  Icons.style,
-                                  Colors.orange,
-                                  selectedIcon == Icons.style,
-                                  () => setDialogState(() {
-                                    selectedIcon = Icons.style;
-                                    selectedColor = Colors.orange;
-                                  }),
+                                if (selectedImageBytes != null)
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Image.memory(
+                                      selectedImageBytes!,
+                                      height: 100,
+                                      width: 100,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  )
+                                else if (isEditing &&
+                                    category.categoryImage.isNotEmpty)
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Image.network(
+                                      category.categoryImage,
+                                      height: 100,
+                                      width: 100,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  )
+                                else
+                                  Container(
+                                    height: 100,
+                                    width: 100,
+                                    decoration: BoxDecoration(
+                                      color: Colors.grey[200],
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Icon(
+                                      Icons.image_outlined,
+                                      size: 40,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                const SizedBox(height: 10),
+                                TextButton.icon(
+                                  onPressed: () async {
+                                    final XFile? image = await picker.pickImage(
+                                      source: ImageSource.gallery,
+                                    );
+                                    if (image != null) {
+                                      final bytes = await image.readAsBytes();
+                                      setDialogState(() {
+                                        selectedImageBytes = bytes;
+                                        selectedImageName = image.name;
+                                      });
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.photo_library_outlined,
+                                  ),
+                                  label: const Text('Select Image'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: const Color(0xFF6A1B9A),
+                                  ),
                                 ),
                               ],
                             ),
@@ -485,34 +456,39 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     ElevatedButton(
                       onPressed: () async {
                         if (nameController.text.isNotEmpty) {
-                          final payload = {
-                            'name': nameController.text.trim(),
-                            'icon_name': _getIconName(selectedIcon),
-                            'color_hex': _getHexColor(selectedColor),
-                            'is_enabled': isEditing
-                                ? (category['is_enabled'] ?? true)
-                                : true,
-                          };
-
                           try {
                             if (isEditing) {
-                              /*
-                              await SupabaseService().updateCategory(
-                                  category['id'].toString(), payload);
-                              */
+                              // Update logic to be implemented
                             } else {
-                              // await SupabaseService().createCategory(payload);
+                              if (selectedImageBytes == null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Please select an image'),
+                                    backgroundColor: Colors.orangeAccent,
+                                  ),
+                                );
+                                return;
+                              }
+                              await AdminService().createCategory(
+                                categoryName: nameController.text.trim(),
+                                imageBytes: selectedImageBytes!,
+                                fileName: selectedImageName ?? 'image.png',
+                              );
                             }
                             _loadCategories();
-                            if (mounted) Navigator.pop(context);
+                            if (mounted) {
+                              Navigator.pop(context);
+                            }
                           } catch (e) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Error saving category: $e'),
-                                backgroundColor: Colors.redAccent,
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Error saving category: $e'),
+                                  backgroundColor: Colors.redAccent,
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
                           }
                         }
                       },
@@ -542,42 +518,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
   }
 
-  Widget _enhancedIconPicker(
-    IconData icon,
-    Color color,
-    bool isSelected,
-    VoidCallback onTap,
-  ) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(15),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.1) : Colors.transparent,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(
-            color: isSelected ? color : Colors.grey[200]!,
-            width: 2,
-          ),
-        ),
-        child: Icon(
-          icon,
-          color: isSelected ? color : Colors.grey[400],
-          size: 28,
-        ),
-      ),
-    );
-  }
-
-  void _confirmDelete(Map<String, dynamic> category) {
+  void _confirmDelete(Category category) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Category?'),
         content: Text(
-          'Are you sure you want to delete "${category['name']}"? This action cannot be undone.',
+          'Are you sure you want to delete "${category.categoryName}"? This action cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -590,15 +537,19 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 // await SupabaseService()
                 //     .deleteCategory(category['id'].toString());
                 _loadCategories();
-                if (mounted) Navigator.pop(context);
+                if (mounted) {
+                  Navigator.pop(context);
+                }
               } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Failed to delete category: $e'),
-                    backgroundColor: Colors.redAccent,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete category: $e'),
+                      backgroundColor: Colors.redAccent,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
               }
             },
             style: ElevatedButton.styleFrom(

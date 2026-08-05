@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:ruscfit_super_admin/services/storage_service.dart';
 
 import 'login_screen.dart';
 import 'screens/banners_screen.dart';
 import 'screens/categories_screen.dart';
+import 'screens/sub_categories_screen.dart';
+import 'screens/sizes_screen.dart';
 import 'screens/customers_screen.dart';
 import 'screens/dashboard_overview_screen.dart';
 import 'screens/delivery_partners_screen.dart';
@@ -33,8 +36,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     {'title': 'Customers', 'icon': Icons.group_rounded},
     {'title': 'Transactions', 'icon': Icons.account_balance_wallet_rounded},
     {'title': 'Categories', 'icon': Icons.category_rounded},
+    {'title': 'Sub Categories', 'icon': Icons.subdirectory_arrow_right_rounded},
     {'title': 'Products', 'icon': Icons.inventory_2_rounded},
     {'title': 'Measurements', 'icon': Icons.straighten_rounded},
+    {'title': 'Sizes', 'icon': Icons.format_size_rounded},
     {'title': 'Locations', 'icon': Icons.location_on_rounded},
     {'title': 'Banners', 'icon': Icons.image_rounded},
   ];
@@ -150,7 +155,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             padding: const EdgeInsets.all(16.0),
             child: ListTile(
               onTap: () async {
-                // await SupabaseService().signOut();
+                await StorageService().clearAll();
                 if (mounted) {
                   Navigator.of(context).pushReplacement(
                     MaterialPageRoute(
@@ -283,10 +288,14 @@ class _DashboardScreenState extends State<DashboardScreen>
         return const TransactionsScreen();
       case 'Categories':
         return const CategoriesScreen();
+      case 'Sub Categories':
+        return const SubCategoriesScreen();
       case 'Products':
         return const ProductsScreen();
       case 'Measurements':
         return const MeasurementsScreen();
+      case 'Sizes':
+        return const SizesScreen();
       case 'Locations':
         return const LocationsScreen();
       case 'Banners':

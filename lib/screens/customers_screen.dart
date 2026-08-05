@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../models/customer_model.dart';
+import '../services/admin_service.dart';
+
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
 
@@ -8,7 +11,7 @@ class CustomersScreen extends StatefulWidget {
 }
 
 class _CustomersScreenState extends State<CustomersScreen> {
-  List<Map<String, dynamic>> _customers = [];
+  List<Customer> _customers = [];
   bool _isLoading = true;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -33,93 +36,37 @@ class _CustomersScreenState extends State<CustomersScreen> {
   Future<void> _loadCustomers() async {
     setState(() => _isLoading = true);
     try {
-      // final data = await SupabaseService().getCustomers();
-      final data = <Map<String, dynamic>>[];
+      final data = await AdminService().getCustomers();
       setState(() {
         _customers = data;
         _isLoading = false;
       });
     } catch (e) {
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to load customers: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load customers: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
-  Future<void> _toggleBlockStatus(
-    Map<String, dynamic> customer,
-    bool isBlocked,
-  ) async {
-    try {
-      // await SupabaseService().updateCustomer(customer['id'].toString(), {
-      //   'is_blocked': isBlocked,
-      // });
-      _loadCustomers();
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to update status: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _deleteCustomer(Map<String, dynamic> customer) async {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Customer Profile?'),
-        content: Text(
-          'Are you sure you want to delete profile for "${customer['name']}"? This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                // await SupabaseService().deleteCustomer(customer['id'].toString());
-                _loadCustomers();
-                if (mounted) Navigator.pop(context);
-              } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Failed to delete customer: $e'),
-                    backgroundColor: Colors.redAccent,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _toggleStatus(Customer customer, bool val) async {
+    // Optional status toggling logic placeholder
   }
 
   @override
   Widget build(BuildContext context) {
-    // Search filter
-    List<Map<String, dynamic>> filteredCustomers = _customers.where((cust) {
-      final name = cust['name']?.toString().toLowerCase() ?? '';
-      final email = cust['email']?.toString().toLowerCase() ?? '';
-      final phone = cust['phone']?.toString().toLowerCase() ?? '';
+    final filteredCustomers = _customers.where((cust) {
+      final fullName = cust.fullName.toLowerCase();
+      final email = cust.email.toLowerCase();
+      final phone = cust.mobile.toLowerCase();
       return _searchQuery.isEmpty ||
-          name.contains(_searchQuery) ||
+          fullName.contains(_searchQuery) ||
           email.contains(_searchQuery) ||
           phone.contains(_searchQuery);
     }).toList();
@@ -145,68 +92,42 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   ),
                 ),
                 Text(
-                  'Manage user profiles, activity and restrictions',
+                  'Manage user profiles, activity history, and registered addresses',
                   style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                 ),
               ],
             ),
-            Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                Container(
-                  width: MediaQuery.of(context).size.width < 600
-                      ? double.infinity
-                      : 320,
-                  height: 45,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.02),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+            Container(
+              width: MediaQuery.of(context).size.width < 600
+                  ? double.infinity
+                  : 320,
+              height: 45,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.02),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
                   ),
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: const InputDecoration(
-                      hintText: 'Search by Name, Email or Phone...',
-                      hintStyle: TextStyle(fontSize: 13, color: Colors.grey),
-                      prefixIcon: Icon(
-                        Icons.search_rounded,
-                        color: Colors.grey,
-                        size: 18,
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(vertical: 11),
-                    ),
+                ],
+                border: Border.all(color: Colors.grey[200]!),
+              ),
+              child: TextField(
+                controller: _searchController,
+                decoration: const InputDecoration(
+                  hintText: 'Search by Name, Email or Phone...',
+                  hintStyle: TextStyle(fontSize: 13, color: Colors.grey),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    color: Colors.grey,
+                    size: 18,
                   ),
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(vertical: 11),
                 ),
-                SizedBox(
-                  width: MediaQuery.of(context).size.width < 600
-                      ? double.infinity
-                      : null,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _showAddCustomerDialog(context),
-                    icon: const Icon(Icons.person_add_rounded, size: 20),
-                    label: const Text('Add Customer'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6A1B9A),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 15,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ),
@@ -224,6 +145,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 offset: const Offset(0, 8),
               ),
             ],
+            border: Border.all(color: Colors.grey[100]!),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -238,78 +160,88 @@ class _CustomersScreenState extends State<CustomersScreen> {
                       ),
                     )
                   : filteredCustomers.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(50.0),
-                        child: Text('No customers found.'),
-                      ),
-                    )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        return SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minWidth: constraints.maxWidth,
-                            ),
-                            child: DataTable(
-                              headingRowHeight: 56,
-                              dataRowHeight: 76,
-                              horizontalMargin: 24,
-                              columnSpacing: 24,
-                              headingRowColor: MaterialStateProperty.all(
-                                Colors.grey[50],
-                              ),
-                              columns: const [
-                                DataColumn(
-                                  label: Text(
-                                    'CUSTOMER',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ),
-                                DataColumn(
-                                  label: Text(
-                                    'CONTACT INFO',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ),
-                                DataColumn(
-                                  label: Text(
-                                    'STATUS',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ),
-                                DataColumn(
-                                  label: Text(
-                                    'ACTIONS',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              rows: filteredCustomers
-                                  .map((cust) => _buildCustomerRow(cust))
-                                  .toList(),
-                            ),
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(50.0),
+                            child: Text('No customers found.'),
                           ),
-                        );
-                      },
-                    ),
+                        )
+                      : LayoutBuilder(
+                          builder: (context, constraints) {
+                            return SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minWidth: constraints.maxWidth,
+                                ),
+                                child: DataTable(
+                                  headingRowHeight: 56,
+                                  dataRowHeight: 76,
+                                  horizontalMargin: 24,
+                                  columnSpacing: 24,
+                                  headingRowColor: WidgetStateProperty.all(
+                                    Colors.grey[50],
+                                  ),
+                                  columns: const [
+                                    DataColumn(
+                                      label: Text(
+                                        'CUSTOMER',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
+                                    DataColumn(
+                                      label: Text(
+                                        'CONTACT INFO',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
+                                    DataColumn(
+                                      label: Text(
+                                        'SPEND & ORDERS',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
+                                    DataColumn(
+                                      label: Text(
+                                        'STATUS',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
+                                    DataColumn(
+                                      label: Text(
+                                        'ACTIONS',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  rows: filteredCustomers
+                                      .map((cust) => _buildCustomerRow(cust))
+                                      .toList(),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
             ],
           ),
         ),
@@ -317,15 +249,16 @@ class _CustomersScreenState extends State<CustomersScreen> {
     );
   }
 
-  DataRow _buildCustomerRow(Map<String, dynamic> customer) {
-    bool isBlocked = customer['is_blocked'] ?? false;
-    final name = customer['name'] ?? '';
-    final email = customer['email'] ?? 'N/A';
-    final phone = customer['phone'] ?? 'N/A';
-    final rawDate = customer['created_at']?.toString() ?? '';
-    final joinedDate = rawDate.length >= 10
-        ? rawDate.substring(0, 10)
-        : 'Recent';
+  DataRow _buildCustomerRow(Customer customer) {
+    final name = customer.fullName;
+    final email = customer.email.isNotEmpty ? customer.email : 'N/A';
+    final phone = customer.mobile.isNotEmpty
+        ? '${customer.countryCode} ${customer.mobile}'
+        : 'N/A';
+    final rawDate = customer.createdAt;
+    final joinedDate = rawDate.length >= 10 ? rawDate.substring(0, 10) : 'Recent';
+
+    final isEnabled = customer.isActive;
 
     return DataRow(
       cells: [
@@ -333,17 +266,20 @@ class _CustomersScreenState extends State<CustomersScreen> {
           Row(
             children: [
               CircleAvatar(
-                radius: 18,
-                backgroundColor: isBlocked
-                    ? Colors.red[50]
-                    : const Color(0xFFF3E5F5),
-                child: Text(
-                  name.isNotEmpty ? name[0] : 'U',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: isBlocked ? Colors.red : const Color(0xFF6A1B9A),
-                  ),
-                ),
+                radius: 20,
+                backgroundColor: const Color(0xFFF3E5F5),
+                backgroundImage: customer.profileImage.isNotEmpty
+                    ? NetworkImage(customer.profileImage)
+                    : null,
+                child: customer.profileImage.isEmpty
+                    ? Text(
+                        name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF6A1B9A),
+                        ),
+                      )
+                    : null,
               ),
               const SizedBox(width: 12),
               Column(
@@ -380,16 +316,32 @@ class _CustomersScreenState extends State<CustomersScreen> {
           ),
         ),
         DataCell(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '₹${customer.totalSpend}',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              Text(
+                '${customer.totalOrders} Orders',
+                style: TextStyle(color: Colors.grey[600], fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+        DataCell(
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: isBlocked ? Colors.red[50] : Colors.green[50],
+              color: isEnabled ? Colors.green[50] : Colors.grey[100],
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              isBlocked ? 'BLOCKED' : 'ACTIVE',
+              isEnabled ? 'ACTIVE' : 'DISABLED',
               style: TextStyle(
-                color: isBlocked ? Colors.red : Colors.green[700],
+                color: isEnabled ? Colors.green[700] : Colors.grey[700],
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
               ),
@@ -405,28 +357,16 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   size: 20,
                   color: Colors.grey,
                 ),
-                onPressed: () => _showCustomerDetailsDialog(context, customer),
+                onPressed: () => _showCustomerDetailsDialog(customer),
                 tooltip: 'View Profile',
               ),
-              IconButton(
-                icon: Icon(
-                  isBlocked
-                      ? Icons.check_circle_outline_rounded
-                      : Icons.block_flipped,
-                  size: 20,
-                  color: isBlocked ? Colors.green : Colors.redAccent,
+              Transform.scale(
+                scale: 0.7,
+                child: Switch(
+                  value: isEnabled,
+                  onChanged: (val) => _toggleStatus(customer, val),
+                  activeColor: const Color(0xFF6A1B9A),
                 ),
-                onPressed: () => _toggleBlockStatus(customer, !isBlocked),
-                tooltip: isBlocked ? 'Unblock' : 'Block',
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.delete_outline_rounded,
-                  size: 20,
-                  color: Colors.redAccent,
-                ),
-                onPressed: () => _deleteCustomer(customer),
-                tooltip: 'Delete',
               ),
             ],
           ),
@@ -435,19 +375,14 @@ class _CustomersScreenState extends State<CustomersScreen> {
     );
   }
 
-  void _showCustomerDetailsDialog(
-    BuildContext context,
-    Map<String, dynamic> customer,
-  ) {
-    bool isBlocked = customer['is_blocked'] ?? false;
-    final name = customer['name'] ?? '';
-    final email = customer['email'] ?? 'N/A';
-    final phone = customer['phone'] ?? 'N/A';
-    final address = customer['address'] ?? 'N/A';
-    final rawDate = customer['created_at']?.toString() ?? '';
-    final joinedDate = rawDate.length >= 10
-        ? rawDate.substring(0, 10)
-        : 'Recent';
+  void _showCustomerDetailsDialog(Customer customer) {
+    final name = customer.fullName;
+    final email = customer.email.isNotEmpty ? customer.email : 'N/A';
+    final phone = customer.mobile.isNotEmpty
+        ? '${customer.countryCode} ${customer.mobile}'
+        : 'N/A';
+    final rawDate = customer.createdAt;
+    final joinedDate = rawDate.length >= 10 ? rawDate.substring(0, 10) : 'Recent';
 
     showGeneralDialog(
       context: context,
@@ -462,62 +397,77 @@ class _CustomersScreenState extends State<CustomersScreen> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
+            contentPadding: EdgeInsets.zero,
             content: Container(
               width: MediaQuery.of(context).size.width * 0.9,
-              constraints: const BoxConstraints(maxWidth: 500),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Container(
-                          height: 100,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFF3E5F5),
-                            borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(20),
-                            ),
+              constraints: const BoxConstraints(maxWidth: 550, maxHeight: 750),
+              child: Column(
+                children: [
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        height: 120,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF3E5F5),
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(20),
                           ),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 40),
-                          child: CircleAvatar(
-                            radius: 45,
-                            backgroundColor: Colors.white,
-                            child: CircleAvatar(
-                              radius: 40,
-                              backgroundColor: isBlocked
-                                  ? Colors.red[50]
-                                  : const Color(0xFFE3F2FD),
-                              child: Text(
-                                name.isNotEmpty ? name[0] : 'U',
-                                style: TextStyle(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.bold,
-                                  color: isBlocked
-                                      ? Colors.red
-                                      : Colors.blue[700],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
                       ),
+                      Positioned(
+                        top: 20,
+                        right: 20,
+                        child: IconButton(
+                          icon: const Icon(Icons.close, color: Color(0xFF6A1B9A)),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 60),
+                        child: CircleAvatar(
+                          radius: 50,
+                          backgroundColor: Colors.white,
+                          child: CircleAvatar(
+                            radius: 46,
+                            backgroundColor: const Color(0xFFE3F2FD),
+                            backgroundImage: customer.profileImage.isNotEmpty
+                                ? NetworkImage(customer.profileImage)
+                                : null,
+                            child: customer.profileImage.isEmpty
+                                ? Text(
+                                    name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                                    style: const TextStyle(
+                                      fontSize: 36,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF6A1B9A),
+                                    ),
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
                     ),
-                    const SizedBox(height: 24),
-                    Padding(
+                  ),
+                  if (customer.gender.isNotEmpty)
+                    Text(
+                      'Gender: ${customer.gender} | DOB: ${customer.dateOfBirth}',
+                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                    ),
+                  const SizedBox(height: 20),
+                  Expanded(
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _detailItem(
                             Icons.alternate_email_rounded,
@@ -530,44 +480,90 @@ class _CustomersScreenState extends State<CustomersScreen> {
                             phone,
                           ),
                           _detailItem(
-                            Icons.location_on_outlined,
-                            'Primary Address',
-                            address,
+                            Icons.monetization_on_outlined,
+                            'Loyalty Points',
+                            '${customer.loyaltyPoints} Points (Spend: ₹${customer.totalSpend})',
                           ),
                           _detailItem(
                             Icons.calendar_today_rounded,
                             'Registration Date',
                             joinedDate,
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => Navigator.pop(context),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.all(16),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: const Text('Close'),
-                            ),
+                          const SizedBox(height: 20),
+                          const Text(
+                            'Saved Addresses',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                           ),
+                          const SizedBox(height: 10),
+                          if (customer.addresses.isEmpty)
+                            const Text(
+                              'No registered addresses found.',
+                              style: TextStyle(color: Colors.grey, fontSize: 13),
+                            )
+                          else
+                            ...customer.addresses.map((address) {
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey[50],
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: address.isDefault
+                                        ? const Color(0xFF6A1B9A).withOpacity(0.3)
+                                        : Colors.grey[200]!,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          address.addressType.toUpperCase(),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 11,
+                                            color: Color(0xFF6A1B9A),
+                                          ),
+                                        ),
+                                        if (address.isDefault)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF6A1B9A).withOpacity(0.1),
+                                              borderRadius: BorderRadius.circular(4),
+                                            ),
+                                            child: const Text(
+                                              'DEFAULT',
+                                              style: TextStyle(
+                                                color: Color(0xFF6A1B9A),
+                                                fontSize: 8,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      address.formattedAddress,
+                                      style: TextStyle(color: Colors.grey[700], fontSize: 12),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
               ),
             ),
           ),
@@ -578,7 +574,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   Widget _detailItem(IconData icon, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
           Container(
@@ -598,14 +594,15 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   label,
                   style: TextStyle(
                     fontSize: 11,
-                    color: Colors.grey[500],
                     fontWeight: FontWeight.bold,
+                    color: Colors.grey[500],
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   value,
                   style: const TextStyle(
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -614,282 +611,6 @@ class _CustomersScreenState extends State<CustomersScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  void _showAddCustomerDialog(BuildContext context) {
-    final nameController = TextEditingController();
-    final emailController = TextEditingController();
-    final passwordController = TextEditingController();
-    final countryCodeController = TextEditingController(text: '+91');
-    final phoneController = TextEditingController();
-    final addressController = TextEditingController();
-
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: '',
-      transitionDuration: const Duration(milliseconds: 250),
-      pageBuilder: (context, anim1, anim2) => Container(),
-      transitionBuilder: (context, anim1, anim2, child) {
-        return Transform.scale(
-          scale: CurvedAnimation(
-            parent: anim1,
-            curve: Curves.easeOutBack,
-          ).value.clamp(0.8, 1.0),
-          child: FadeTransition(
-            opacity: anim1,
-            child: AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              contentPadding: EdgeInsets.zero,
-              content: Container(
-                width: MediaQuery.of(context).size.width * 0.9,
-                constraints: const BoxConstraints(maxWidth: 500),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF6A1B9A),
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(20),
-                          ),
-                        ),
-                        child: const Row(
-                          children: [
-                            Icon(
-                              Icons.person_add_rounded,
-                              color: Colors.white,
-                              size: 28,
-                            ),
-                            SizedBox(width: 16),
-                            Text(
-                              'Add New Customer',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          children: [
-                            _buildDialogField(
-                              Icons.person_outline_rounded,
-                              'Full Name',
-                              'e.g. Rahul Sharma',
-                              nameController,
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  width: 110,
-                                  child: _buildDialogField(
-                                    Icons.public_rounded,
-                                    'Code',
-                                    '+91',
-                                    countryCodeController,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _buildDialogField(
-                                    Icons.phone_iphone_rounded,
-                                    'Phone Number',
-                                    'XXXXX XXXXX',
-                                    phoneController,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            _buildDialogField(
-                              Icons.location_on_outlined,
-                              'Primary Address',
-                              'Full Address',
-                              addressController,
-                            ),
-                            const SizedBox(height: 16),
-                            _buildDialogField(
-                              Icons.alternate_email_rounded,
-                              'Email Address (Credentials)',
-                              'customer@example.com',
-                              emailController,
-                            ),
-                            const SizedBox(height: 16),
-                            _buildDialogField(
-                              Icons.lock_outline_rounded,
-                              'Password (Credentials)',
-                              '••••••••',
-                              passwordController,
-                            ),
-                            const SizedBox(height: 24),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: Text(
-                                    'Discard',
-                                    style: TextStyle(color: Colors.grey[600]),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                ElevatedButton(
-                                  onPressed: () async {
-                                    if (nameController.text.isNotEmpty &&
-                                        emailController.text.isNotEmpty &&
-                                        passwordController.text.isNotEmpty) {
-                                      try {
-                                        /*
-                                        // 1. Register Auth credentials
-                                        final uid = await SupabaseService()
-                                            .registerUserCredentials(
-                                          emailController.text.trim(),
-                                          passwordController.text,
-                                        );
-
-                                        // 2. Create customer profile linked via uid
-                                        final payload = {
-                                          'id': uid,
-                                          'name': nameController.text.trim(),
-                                          'email': emailController.text.trim(),
-                                          'phone': '${countryCodeController.text.trim()}${phoneController.text.trim()}',
-                                          'address': addressController.text.trim(),
-                                          'is_blocked': false,
-                                        };
-                                        await SupabaseService()
-                                            .createCustomer(payload);
-                                        */
-                                        _loadCustomers();
-                                        if (mounted) Navigator.pop(context);
-                                      } catch (e) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              'Failed to register customer credentials: $e',
-                                            ),
-                                            backgroundColor: Colors.redAccent,
-                                            behavior: SnackBarBehavior.floating,
-                                          ),
-                                        );
-                                      }
-                                    } else {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Name, Email and Password are required.',
-                                          ),
-                                          backgroundColor: Colors.orangeAccent,
-                                          behavior: SnackBarBehavior.floating,
-                                        ),
-                                      );
-                                    }
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF6A1B9A),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 32,
-                                      vertical: 16,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'Register Customer',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildDialogField(
-    IconData icon,
-    String label,
-    String hint,
-    TextEditingController ctrl,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF333333),
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: ctrl,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
-            prefixIcon: Icon(
-              icon,
-              size: 20,
-              color: const Color(0xFF6A1B9A).withOpacity(0.5),
-            ),
-            filled: true,
-            fillColor: Colors.grey[50],
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 12,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Colors.grey[200]!),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide(color: Colors.grey[200]!),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(
-                color: Color(0xFF6A1B9A),
-                width: 1.5,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

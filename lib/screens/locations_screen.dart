@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../services/supabase_service.dart';
+import '../models/service_location_model.dart';
+import '../services/admin_service.dart';
 
 class LocationsScreen extends StatefulWidget {
   const LocationsScreen({super.key});
@@ -10,7 +11,7 @@ class LocationsScreen extends StatefulWidget {
 }
 
 class _LocationsScreenState extends State<LocationsScreen> {
-  List<Map<String, dynamic>> _locations = [];
+  List<ServiceLocation> _locations = [];
   bool _isLoading = true;
 
   @override
@@ -22,98 +23,27 @@ class _LocationsScreenState extends State<LocationsScreen> {
   Future<void> _loadLocations() async {
     setState(() => _isLoading = true);
     try {
-      // final data = await SupabaseService().getLocations();
-      final data = <Map<String, dynamic>>[];
+      final data = await AdminService().getServiceLocations();
       setState(() {
         _locations = data;
         _isLoading = false;
       });
     } catch (e) {
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to load locations: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _toggleEnabled(Map<String, dynamic> location, bool val) async {
-    try {
-      // await SupabaseService().updateLocation(location['id'].toString(), {
-      //   'is_enabled': val,
-      // });
-      _loadLocations();
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to update status: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _toggleStatus(Map<String, dynamic> location) async {
-    final curStatus = location['status']?.toString() ?? 'Active';
-    final newStatus = curStatus == 'Active' ? 'Maintenance' : 'Active';
-    try {
-      // await SupabaseService().updateLocation(location['id'].toString(), {
-      //   'status': newStatus,
-      // });
-      _loadLocations();
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to update status: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _deleteLocation(Map<String, dynamic> location) async {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Location?'),
-        content: Text(
-          'Are you sure you want to delete service for "${location['city']}"? This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load locations: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
           ),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                // await SupabaseService().deleteLocation(location['id'].toString());
-                _loadLocations();
-                if (mounted) Navigator.pop(context);
-              } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Failed to delete location: $e'),
-                    backgroundColor: Colors.redAccent,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+        );
+      }
+    }
+  }
+
+  Future<void> _toggleEnabled(ServiceLocation location, bool val) async {
+    // Optional status update logic placeholder
   }
 
   @override
@@ -176,43 +106,38 @@ class _LocationsScreenState extends State<LocationsScreen> {
                 ),
               )
             : _locations.isEmpty
-            ? const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(50.0),
-                  child: Text('No service locations registered.'),
-                ),
-              )
-            : LayoutBuilder(
-                builder: (context, constraints) {
-                  final isMobile = constraints.maxWidth < 600;
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 400,
-                      mainAxisExtent: isMobile ? 180 : 200,
-                      crossAxisSpacing: 20,
-                      mainAxisSpacing: 20,
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(50.0),
+                      child: Text('No service locations registered.'),
                     ),
-                    itemCount: _locations.length,
-                    itemBuilder: (context, index) {
-                      return _buildLocationCard(_locations[index]);
+                  )
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isMobile = constraints.maxWidth < 600;
+                      return GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 400,
+                          mainAxisExtent: isMobile ? 320 : 360,
+                          crossAxisSpacing: 20,
+                          mainAxisSpacing: 20,
+                        ),
+                        itemCount: _locations.length,
+                        itemBuilder: (context, index) {
+                          return _buildLocationCard(_locations[index]);
+                        },
+                      );
                     },
-                  );
-                },
-              ),
+                  ),
       ],
     );
   }
 
-  Widget _buildLocationCard(Map<String, dynamic> location) {
-    bool isEnabled = location['is_enabled'] ?? true;
+  Widget _buildLocationCard(ServiceLocation location) {
+    bool isEnabled = location.isActive;
     final isMobile = MediaQuery.of(context).size.width < 600;
-    final status = location['status']?.toString() ?? 'Active';
-    final city = location['city'] ?? '';
-    final state = location['state'] ?? '';
-    final hubs = location['hubs_count'] ?? 0;
-    final pincodes = location['pincodes_count'] ?? 0;
 
     return Container(
       padding: EdgeInsets.all(isMobile ? 16 : 20),
@@ -239,14 +164,14 @@ class _LocationsScreenState extends State<LocationsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    city,
+                    location.cityName,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 18,
                     ),
                   ),
                   Text(
-                    state,
+                    location.stateName,
                     style: TextStyle(color: Colors.grey[500], fontSize: 12),
                   ),
                 ],
@@ -255,60 +180,57 @@ class _LocationsScreenState extends State<LocationsScreen> {
                 onSelected: (val) {
                   if (val == 'edit') {
                     _showLocationDialog(location: location);
-                  } else if (val == 'delete') {
-                    _deleteLocation(location);
-                  } else if (val == 'toggle_status') {
-                    _toggleStatus(location);
                   }
                 },
                 itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: 'toggle_status',
-                    child: Text(
-                      status == 'Active' ? 'Put in Maintenance' : 'Set Active',
-                    ),
-                  ),
                   const PopupMenuItem(
                     value: 'edit',
                     child: Text('Edit Details'),
-                  ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Text(
-                      'Delete Location',
-                      style: TextStyle(color: Colors.red),
-                    ),
                   ),
                 ],
                 icon: const Icon(Icons.more_vert, color: Colors.grey),
               ),
             ],
           ),
+          const Divider(height: 15),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildStatsItem('$hubs', 'Hubs'),
-              _buildStatsItem('$pincodes', 'Pincodes'),
+              _buildStatsItem(location.pincode, 'Pincode'),
+              _buildStatsItem('${location.estimatedDeliveryDays} days', 'Delivery Time'),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildStatsItem('₹${location.deliveryCharge}', 'Charge'),
+              _buildStatsItem('₹${location.minimumOrderAmount}', 'Min Order'),
+            ],
+          ),
+          const Divider(height: 15),
+          // Available Services Badges
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              if (location.deliveryAvailable)
+                _buildServiceBadge('Delivery', Colors.blue),
+              if (location.pickupAvailable)
+                _buildServiceBadge('Pickup', Colors.teal),
+              if (location.homeVisitAvailable)
+                _buildServiceBadge('Home Visit', Colors.indigo),
             ],
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: status == 'Active'
-                      ? Colors.green[50]
-                      : Colors.orange[50],
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  status.toUpperCase(),
-                  style: TextStyle(
-                    color: status == 'Active' ? Colors.green : Colors.orange,
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                  ),
+              Text(
+                isEnabled ? 'ACTIVE' : 'DISABLED',
+                style: TextStyle(
+                  color: isEnabled ? Colors.green : Colors.red,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
               Transform.scale(
@@ -326,13 +248,31 @@ class _LocationsScreenState extends State<LocationsScreen> {
     );
   }
 
+  Widget _buildServiceBadge(String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
   Widget _buildStatsItem(String value, String label) {
     return Column(
       children: [
         Text(
           value,
           style: const TextStyle(
-            fontSize: 16,
+            fontSize: 14,
             fontWeight: FontWeight.bold,
             color: Color(0xFF6A1B9A),
           ),
@@ -340,7 +280,7 @@ class _LocationsScreenState extends State<LocationsScreen> {
         Text(
           label,
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 9,
             color: Colors.grey[500],
             fontWeight: FontWeight.w500,
           ),
@@ -349,24 +289,34 @@ class _LocationsScreenState extends State<LocationsScreen> {
     );
   }
 
-  void _showLocationDialog({Map<String, dynamic>? location}) {
+  void _showLocationDialog({ServiceLocation? location}) {
     final isEditing = location != null;
     final cityController = TextEditingController(
-      text: isEditing ? location['city'] : '',
+      text: isEditing ? location.cityName : '',
     );
     final stateController = TextEditingController(
-      text: isEditing ? location['state'] : '',
+      text: isEditing ? location.stateName : '',
     );
-    final hubsController = TextEditingController(
-      text: isEditing ? location['hubs_count']?.toString() : '',
+    final pincodeController = TextEditingController(
+      text: isEditing ? location.pincode : '',
     );
-    final pincodesController = TextEditingController(
-      text: isEditing ? location['pincodes_count']?.toString() : '',
+    final deliveryChargeController = TextEditingController(
+      text: isEditing ? location.deliveryCharge : '0.00',
+    );
+    final minOrderController = TextEditingController(
+      text: isEditing ? location.minimumOrderAmount : '0.00',
+    );
+    final estDeliveryDaysController = TextEditingController(
+      text: isEditing ? location.estimatedDeliveryDays.toString() : '2',
+    );
+    final displayOrderController = TextEditingController(
+      text: isEditing ? location.displayOrder.toString() : '1',
     );
 
-    String selectedStatus = isEditing
-        ? (location['status']?.toString() ?? 'Active')
-        : 'Active';
+    bool pickupAvailable = isEditing ? location.pickupAvailable : true;
+    bool homeVisitAvailable = isEditing ? location.homeVisitAvailable : true;
+    bool deliveryAvailable = isEditing ? location.deliveryAvailable : true;
+    bool isActive = isEditing ? location.isActive : true;
 
     showGeneralDialog(
       context: context,
@@ -391,228 +341,244 @@ class _LocationsScreenState extends State<LocationsScreen> {
                 builder: (context, setDialogState) {
                   return Container(
                     width: MediaQuery.of(context).size.width * 0.9,
-                    constraints: const BoxConstraints(maxWidth: 500),
+                    constraints: const BoxConstraints(maxWidth: 550),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(24),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF6A1B9A),
-                            borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(20),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(24),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF6A1B9A),
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(20),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.add_location_alt_rounded,
+                                  color: Colors.white,
+                                  size: 28,
+                                ),
+                                const SizedBox(width: 16),
+                                Text(
+                                  isEditing
+                                      ? 'Edit Service Location'
+                                      : 'Enable Service Location',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.add_location_alt_rounded,
-                                color: Colors.white,
-                                size: 28,
-                              ),
-                              const SizedBox(width: 16),
-                              Text(
-                                isEditing
-                                    ? 'Edit Service Location'
-                                    : 'Enable Service Location',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
+                          Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.location_city,
+                                        'City Name',
+                                        'Faridabad',
+                                        cityController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.map_outlined,
+                                        'State Name',
+                                        'Haryana',
+                                        stateController,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            children: [
-                              _buildDialogField(
-                                Icons.location_city,
-                                'City Name',
-                                'e.g. Mumbai',
-                                cityController,
-                              ),
-                              const SizedBox(height: 16),
-                              _buildDialogField(
-                                Icons.map_outlined,
-                                'State',
-                                'e.g. Maharashtra',
-                                stateController,
-                              ),
-                              const SizedBox(height: 16),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildDialogField(
-                                      Icons.store_rounded,
-                                      'Hubs count',
-                                      'e.g. 5',
-                                      hubsController,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: _buildDialogField(
-                                      Icons.pin_drop_rounded,
-                                      'Pincodes count',
-                                      'e.g. 45',
-                                      pincodesController,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Status',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF333333),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  DropdownButtonFormField<String>(
-                                    decoration: InputDecoration(
-                                      filled: true,
-                                      fillColor: Colors.grey[50],
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide(
-                                          color: Colors.grey[200]!,
-                                        ),
-                                      ),
-                                      enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide(
-                                          color: Colors.grey[200]!,
-                                        ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.pin_drop_rounded,
+                                        'Pincode',
+                                        '121001',
+                                        pincodeController,
                                       ),
                                     ),
-                                    value: selectedStatus,
-                                    items: ['Active', 'Maintenance']
-                                        .map(
-                                          (s) => DropdownMenuItem(
-                                            value: s,
-                                            child: Text(
-                                              s,
-                                              style: const TextStyle(
-                                                fontSize: 14,
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.local_shipping,
+                                        'Est. Days',
+                                        '2',
+                                        estDeliveryDaysController,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.currency_rupee,
+                                        'Delivery Charge',
+                                        '0.00',
+                                        deliveryChargeController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.shopping_bag_outlined,
+                                        'Min. Order',
+                                        '0.00',
+                                        minOrderController,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                _buildDialogField(
+                                  Icons.sort,
+                                  'Display Order',
+                                  '1',
+                                  displayOrderController,
+                                ),
+                                const SizedBox(height: 16),
+                                const Divider(),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Available Services',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                SwitchListTile(
+                                  title: const Text('Home Delivery Available'),
+                                  value: deliveryAvailable,
+                                  onChanged: (val) {
+                                    setDialogState(() {
+                                      deliveryAvailable = val;
+                                    });
+                                  },
+                                  activeColor: const Color(0xFF6A1B9A),
+                                ),
+                                SwitchListTile(
+                                  title: const Text('Pickup Available'),
+                                  value: pickupAvailable,
+                                  onChanged: (val) {
+                                    setDialogState(() {
+                                      pickupAvailable = val;
+                                    });
+                                  },
+                                  activeColor: const Color(0xFF6A1B9A),
+                                ),
+                                SwitchListTile(
+                                  title: const Text('Home Visit Available'),
+                                  value: homeVisitAvailable,
+                                  onChanged: (val) {
+                                    setDialogState(() {
+                                      homeVisitAvailable = val;
+                                    });
+                                  },
+                                  activeColor: const Color(0xFF6A1B9A),
+                                ),
+                                SwitchListTile(
+                                  title: const Text('Location Active'),
+                                  value: isActive,
+                                  onChanged: (val) {
+                                    setDialogState(() {
+                                      isActive = val;
+                                    });
+                                  },
+                                  activeColor: const Color(0xFF6A1B9A),
+                                ),
+                                const SizedBox(height: 24),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(context),
+                                      child: Text(
+                                        'Cancel',
+                                        style: TextStyle(color: Colors.grey[600]),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    ElevatedButton(
+                                      onPressed: () async {
+                                        if (cityController.text.isNotEmpty &&
+                                            stateController.text.isNotEmpty &&
+                                            pincodeController.text.isNotEmpty) {
+                                          try {
+                                            if (isEditing) {
+                                              // Edit logic placeholder
+                                            } else {
+                                              await AdminService().createServiceLocation(
+                                                stateName: stateController.text.trim(),
+                                                cityName: cityController.text.trim(),
+                                                pincode: pincodeController.text.trim(),
+                                                deliveryCharge: double.tryParse(deliveryChargeController.text) ?? 0.0,
+                                                minimumOrderAmount: double.tryParse(minOrderController.text) ?? 0.0,
+                                                pickupAvailable: pickupAvailable,
+                                                homeVisitAvailable: homeVisitAvailable,
+                                                deliveryAvailable: deliveryAvailable,
+                                                estimatedDeliveryDays: int.tryParse(estDeliveryDaysController.text) ?? 2,
+                                                displayOrder: int.tryParse(displayOrderController.text) ?? 1,
+                                                isActive: isActive,
+                                              );
+                                            }
+                                            _loadLocations();
+                                            if (mounted) Navigator.pop(context);
+                                          } catch (e) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text('Failed to save location: $e'),
+                                                backgroundColor: Colors.redAccent,
+                                                behavior: SnackBarBehavior.floating,
                                               ),
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (v) {
-                                      if (v != null) {
-                                        setDialogState(() {
-                                          selectedStatus = v;
-                                        });
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 32),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(context),
-                                    child: Text(
-                                      'Cancel',
-                                      style: TextStyle(color: Colors.grey[600]),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  ElevatedButton(
-                                    onPressed: () async {
-                                      if (cityController.text.isNotEmpty &&
-                                          stateController.text.isNotEmpty) {
-                                        final payload = {
-                                          'city': cityController.text.trim(),
-                                          'state': stateController.text.trim(),
-                                          'hubs_count':
-                                              int.tryParse(
-                                                hubsController.text,
-                                              ) ??
-                                              0,
-                                          'pincodes_count':
-                                              int.tryParse(
-                                                pincodesController.text,
-                                              ) ??
-                                              0,
-                                          'status': selectedStatus,
-                                          'is_enabled': isEditing
-                                              ? (location['is_enabled'] ?? true)
-                                              : true,
-                                        };
-
-                                        try {
-                                          /*
-                                          if (isEditing) {
-                                            await SupabaseService()
-                                                .updateLocation(
-                                                    location['id'].toString(),
-                                                    payload);
-                                          } else {
-                                            await SupabaseService()
-                                                .createLocation(payload);
+                                            );
                                           }
-                                          */
-                                          _loadLocations();
-                                          if (mounted) Navigator.pop(context);
-                                        } catch (e) {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                'Failed to save location: $e',
-                                              ),
-                                              backgroundColor: Colors.redAccent,
-                                              behavior:
-                                                  SnackBarBehavior.floating,
-                                            ),
-                                          );
                                         }
-                                      }
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF6A1B9A),
-                                      foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 32,
-                                        vertical: 16,
+                                      },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF6A1B9A),
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 32,
+                                          vertical: 16,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(12),
+                                        ),
+                                        elevation: 0,
                                       ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      elevation: 0,
-                                    ),
-                                    child: Text(
-                                      isEditing
-                                          ? 'Save Changes'
-                                          : 'Enable Service',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
+                                      child: Text(
+                                        isEditing ? 'Save Changes' : 'Enable Service',
+                                        style: const TextStyle(fontWeight: FontWeight.bold),
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 },

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../models/measurement_model.dart';
+import '../services/admin_service.dart';
+
 class MeasurementsScreen extends StatefulWidget {
   const MeasurementsScreen({super.key});
 
@@ -8,98 +11,39 @@ class MeasurementsScreen extends StatefulWidget {
 }
 
 class _MeasurementsScreenState extends State<MeasurementsScreen> {
-  List<Map<String, dynamic>> _measurementTemplates = [];
+  List<Measurement> _measurements = [];
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadTemplates();
+    _loadMeasurements();
   }
 
-  Future<void> _loadTemplates() async {
+  Future<void> _loadMeasurements() async {
     setState(() => _isLoading = true);
     try {
-      // final data = await SupabaseService().getMeasurementTemplates();
-      final data = <Map<String, dynamic>>[];
+      final data = await AdminService().getMeasurements();
       setState(() {
-        _measurementTemplates = data
-            .where((t) => t['category'] != 'Banner')
-            .toList();
+        _measurements = data;
         _isLoading = false;
       });
     } catch (e) {
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to load templates: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load measurements: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
-  Future<void> _toggleTemplateActive(
-    Map<String, dynamic> template,
-    bool value,
-  ) async {
-    try {
-      // await SupabaseService().updateMeasurementTemplate(
-      //     template['id'].toString(), {
-      //   'is_active': value,
-      // });
-      _loadTemplates();
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to update template status: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _deleteTemplate(Map<String, dynamic> template) async {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Template?'),
-        content: const Text(
-          'This will remove this measurement template permanently.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                // await SupabaseService()
-                //     .deleteMeasurementTemplate(template['id'].toString());
-                _loadTemplates();
-                if (mounted) Navigator.pop(context);
-              } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Failed to delete template: $e'),
-                    backgroundColor: Colors.redAccent,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _toggleActive(Measurement measurement, bool value) async {
+    // Optional status toggle logic placeholder
   }
 
   @override
@@ -118,14 +62,10 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
               children: [
                 const Text(
                   'Measurement Parameters',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF333333),
-                  ),
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                 ),
                 Text(
-                  'Define and manage measurement fields for different garment types',
+                  'Manage body measurement parameters and configuration units',
                   style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                 ),
               ],
@@ -135,9 +75,9 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                   ? double.infinity
                   : null,
               child: ElevatedButton.icon(
-                onPressed: () => _showTemplateDialog(),
-                icon: const Icon(Icons.add_chart_rounded, size: 20),
-                label: const Text('Add New Template'),
+                onPressed: () => _showMeasurementDialog(),
+                icon: const Icon(Icons.add_chart_rounded),
+                label: const Text('Add Parameter'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF6A1B9A),
                   foregroundColor: Colors.white,
@@ -161,579 +101,350 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                   child: CircularProgressIndicator(color: Color(0xFF6A1B9A)),
                 ),
               )
-            : _measurementTemplates.isEmpty
-            ? const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(50.0),
-                  child: Text('No measurement templates found.'),
-                ),
-              )
-            : LayoutBuilder(
-                builder: (context, constraints) {
-                  final isMobile = constraints.maxWidth < 600;
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 400,
-                      mainAxisExtent: isMobile ? 320 : 360,
-                      crossAxisSpacing: 20,
-                      mainAxisSpacing: 20,
+            : _measurements.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(50.0),
+                      child: Text('No measurement parameters found.'),
                     ),
-                    itemCount: _measurementTemplates.length,
-                    itemBuilder: (context, index) {
-                      return _buildTemplateCard(_measurementTemplates[index]);
+                  )
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isMobile = constraints.maxWidth < 600;
+                      return GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 400,
+                          mainAxisExtent: isMobile ? 150 : 180,
+                          crossAxisSpacing: 20,
+                          mainAxisSpacing: 20,
+                        ),
+                        itemCount: _measurements.length,
+                        itemBuilder: (context, index) {
+                          return _buildMeasurementCard(_measurements[index]);
+                        },
+                      );
                     },
-                  );
-                },
-              ),
+                  ),
       ],
     );
   }
 
-  Widget _buildTemplateCard(Map<String, dynamic> template) {
-    bool isActive = template['is_active'] ?? true;
+  Widget _buildMeasurementCard(Measurement measurement) {
+    final isEnabled = measurement.isActive;
     final isMobile = MediaQuery.of(context).size.width < 600;
-    final category = template['category'] ?? 'General';
-    final parameters = List<dynamic>.from(template['parameters'] ?? []);
+    const color = Colors.purple;
 
     return Container(
-      padding: EdgeInsets.all(isMobile ? 16 : 20),
+      padding: EdgeInsets.all(isMobile ? 15 : 20),
       decoration: BoxDecoration(
-        color: isActive ? Colors.white : Colors.grey[100],
+        color: isEnabled ? Colors.white : Colors.grey[100],
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 5),
           ),
         ],
-        border: Border.all(color: Colors.grey[200]!),
+        border: isEnabled ? null : Border.all(color: Colors.grey[300]!),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    category.toUpperCase(),
-                    style: const TextStyle(
-                      color: Color(0xFF6A1B9A),
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    template['name'] ?? '',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                ],
-              ),
-              PopupMenuButton<String>(
-                onSelected: (val) {
-                  if (val == 'edit') {
-                    _showTemplateDialog(template: template);
-                  } else if (val == 'delete') {
-                    _deleteTemplate(template);
-                  }
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: 'edit',
-                    child: Text('Edit Template'),
-                  ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Text(
-                      'Delete Template',
-                      style: TextStyle(color: Colors.red),
-                    ),
-                  ),
-                ],
-                icon: const Icon(Icons.more_vert, color: Colors.grey),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: parameters.map((param) {
-                final name = param['name'] ?? '';
-                final isRequired = param['required'] == true;
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isRequired
-                        ? const Color(0xFF6A1B9A).withOpacity(0.06)
-                        : Colors.grey[100],
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isRequired
-                          ? const Color(0xFF6A1B9A).withOpacity(0.1)
-                          : Colors.grey[200]!,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        name,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isRequired
-                              ? const Color(0xFF6A1B9A)
-                              : Colors.black87,
-                          fontWeight: isRequired
-                              ? FontWeight.bold
-                              : FontWeight.normal,
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: color.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          measurement.measurementName,
+                          style: const TextStyle(
+                            color: color,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
-                      if (isRequired) ...[
-                        const SizedBox(width: 4),
-                        const Text(
-                          '*',
-                          style: TextStyle(color: Colors.red, fontSize: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.grey[200],
+                          borderRadius: BorderRadius.circular(6),
                         ),
-                      ],
+                        child: Text(
+                          measurement.measurementUnit,
+                          style: TextStyle(
+                            color: Colors.grey[800],
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                isActive ? 'ACTIVE' : 'INACTIVE',
-                style: TextStyle(
-                  color: isActive ? Colors.green : Colors.grey,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 11,
-                ),
+                  SizedBox(height: isMobile ? 15 : 20),
+                  Text(
+                    'Order ID: ${measurement.displayOrder}',
+                    style: TextStyle(
+                      color: Colors.grey[600],
+                      fontSize: isMobile ? 12 : 14,
+                    ),
+                  ),
+                ],
               ),
-              Transform.scale(
-                scale: 0.7,
-                child: Switch(
-                  value: isActive,
-                  onChanged: (val) => _toggleTemplateActive(template, val),
-                  activeColor: const Color(0xFF6A1B9A),
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    isEnabled ? 'Active' : 'Disabled',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: isEnabled ? Colors.green : Colors.red,
+                    ),
+                  ),
+                  Transform.scale(
+                    scale: isMobile ? 0.7 : 0.8,
+                    child: Switch(
+                      value: isEnabled,
+                      onChanged: (value) => _toggleActive(measurement, value),
+                      activeColor: const Color(0xFF6A1B9A),
+                    ),
+                  ),
+                ],
               ),
             ],
+          ),
+          Positioned(
+            top: isMobile ? -5 : -10,
+            right: isMobile ? -5 : -10,
+            child: PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'edit') {
+                  _showMeasurementDialog(measurement: measurement);
+                }
+              },
+              itemBuilder: (context) => [
+                const PopupMenuItem(
+                  height: 35,
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_outlined, size: 16),
+                      SizedBox(width: 8),
+                      Text('Edit', style: TextStyle(fontSize: 13)),
+                    ],
+                  ),
+                ),
+              ],
+              icon: Icon(
+                Icons.more_vert,
+                color: Colors.grey,
+                size: isMobile ? 16 : 18,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  void _showTemplateDialog({Map<String, dynamic>? template}) {
-    final isEditing = template != null;
+  void _showMeasurementDialog({Measurement? measurement}) {
+    final isEditing = measurement != null;
     final nameController = TextEditingController(
-      text: isEditing ? template['name'] : '',
+      text: isEditing ? measurement.measurementName : '',
     );
-    String selectedCategory = isEditing
-        ? (template['category'] ?? 'Men\'s Wear')
-        : 'Men\'s Wear';
-
-    // Parameters builder list
-    List<Map<String, dynamic>> tempParams = isEditing
-        ? List<Map<String, dynamic>>.from(template['parameters'] ?? [])
-        : [
-            {'name': 'Collar', 'unit': 'Inches', 'required': true},
-            {'name': 'Chest', 'unit': 'Inches', 'required': true},
-          ];
+    String selectedUnit = isEditing ? measurement.measurementUnit : 'INCH';
 
     showGeneralDialog(
       context: context,
       barrierDismissible: true,
       barrierLabel: '',
       transitionDuration: const Duration(milliseconds: 250),
-      pageBuilder: (context, anim1, anim2) => Container(),
+      pageBuilder: (context, anim1, anim2) => const SizedBox(),
       transitionBuilder: (context, anim1, anim2, child) {
+        final curve = Curves.fastOutSlowIn.transform(anim1.value);
         return Transform.scale(
-          scale: CurvedAnimation(
-            parent: anim1,
-            curve: Curves.easeOutBack,
-          ).value.clamp(0.8, 1.0),
-          child: FadeTransition(
-            opacity: anim1,
-            child: AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              contentPadding: EdgeInsets.zero,
-              content: StatefulBuilder(
-                builder: (context, setDialogState) {
-                  return Container(
-                    width: MediaQuery.of(context).size.width * 0.9,
-                    constraints: const BoxConstraints(maxWidth: 600),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
+          scale: 0.8 + (curve * 0.2),
+          child: Opacity(
+            opacity: anim1.value,
+            child: StatefulBuilder(
+              builder: (context, setDialogState) {
+                return AlertDialog(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  titlePadding: EdgeInsets.zero,
+                  title: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF6A1B9A),
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(20),
+                        topRight: Radius.circular(20),
+                      ),
                     ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isEditing
+                              ? Icons.edit_calendar_rounded
+                              : Icons.add_circle_outline_rounded,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          isEditing ? 'Update Parameter' : 'Create Parameter',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  content: Container(
+                    width: MediaQuery.of(context).size.width * 0.9,
+                    constraints: const BoxConstraints(maxWidth: 450),
                     child: SingleChildScrollView(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(24),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF6A1B9A),
-                              borderRadius: BorderRadius.vertical(
-                                top: Radius.circular(20),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.add_chart_rounded,
-                                  color: Colors.white,
-                                  size: 28,
-                                ),
-                                const SizedBox(width: 16),
-                                Text(
-                                  isEditing ? 'Edit Template' : 'New Template',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
+                          const Text(
+                            'Parameter Details',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Colors.grey,
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: _buildField(
-                                        'Template Name',
-                                        'e.g. Men\'s Suit',
-                                        nameController,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: _buildDropdown(
-                                        'Category',
-                                        selectedCategory,
-                                        (v) {
-                                          if (v != null) {
-                                            setDialogState(() {
-                                              selectedCategory = v;
-                                            });
-                                          }
-                                        },
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 24),
-                                const Text(
-                                  'Parameters',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                ...tempParams.asMap().entries.map((entry) {
-                                  final idx = entry.key;
-                                  final param = entry.value;
-                                  final ctrlName = TextEditingController(
-                                    text: param['name'] ?? '',
-                                  );
-                                  final ctrlUnit = TextEditingController(
-                                    text: param['unit'] ?? 'Inches',
-                                  );
-
-                                  ctrlName.addListener(() {
-                                    param['name'] = ctrlName.text;
-                                  });
-                                  ctrlUnit.addListener(() {
-                                    param['unit'] = ctrlUnit.text;
-                                  });
-
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 8.0),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          flex: 2,
-                                          child: TextField(
-                                            controller: ctrlName,
-                                            decoration: InputDecoration(
-                                              hintText: 'Parameter Name',
-                                              isDense: true,
-                                              filled: true,
-                                              fillColor: Colors.grey[50],
-                                              border: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: TextField(
-                                            controller: ctrlUnit,
-                                            decoration: InputDecoration(
-                                              hintText: 'Unit',
-                                              isDense: true,
-                                              filled: true,
-                                              fillColor: Colors.grey[50],
-                                              border: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        Checkbox(
-                                          value: param['required'] == true,
-                                          onChanged: (v) {
-                                            setDialogState(() {
-                                              param['required'] = v;
-                                            });
-                                          },
-                                          activeColor: const Color(0xFF6A1B9A),
-                                        ),
-                                        const Text(
-                                          'Req',
-                                          style: TextStyle(fontSize: 12),
-                                        ),
-                                        IconButton(
-                                          onPressed: () {
-                                            setDialogState(() {
-                                              tempParams.removeAt(idx);
-                                            });
-                                          },
-                                          icon: const Icon(
-                                            Icons.remove_circle_outline_rounded,
-                                            color: Colors.redAccent,
-                                            size: 20,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }).toList(),
-                                const SizedBox(height: 12),
-                                TextButton.icon(
-                                  onPressed: () {
-                                    setDialogState(() {
-                                      tempParams.add({
-                                        'name': '',
-                                        'unit': 'Inches',
-                                        'required': true,
-                                      });
-                                    });
-                                  },
-                                  icon: const Icon(Icons.add_circle_outline),
-                                  label: const Text('Add Parameter'),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: const Color(0xFF6A1B9A),
-                                  ),
-                                ),
-                                const SizedBox(height: 32),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(context),
-                                      child: Text(
-                                        'Cancel',
-                                        style: TextStyle(
-                                          color: Colors.grey[600],
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    ElevatedButton(
-                                      onPressed: () async {
-                                        if (nameController.text.isNotEmpty) {
-                                          final payload = {
-                                            'name': nameController.text.trim(),
-                                            'category': selectedCategory,
-                                            'parameters': tempParams,
-                                            'is_active': isEditing
-                                                ? (template['is_active'] ??
-                                                      true)
-                                                : true,
-                                          };
-
-                                          try {
-                                            if (isEditing) {
-                                              /*
-                                              await SupabaseService()
-                                                  .updateMeasurementTemplate(
-                                                      template['id'].toString(),
-                                                      payload);
-                                              */
-                                            } else {
-                                              // await SupabaseService()
-                                              //     .createMeasurementTemplate(
-                                              //         payload);
-                                            }
-                                            _loadTemplates();
-                                            if (mounted) {
-                                              Navigator.pop(context);
-                                            }
-                                          } catch (e) {
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  'Failed to save template: $e',
-                                                ),
-                                                backgroundColor:
-                                                    Colors.redAccent,
-                                                behavior:
-                                                    SnackBarBehavior.floating,
-                                              ),
-                                            );
-                                          }
-                                        }
-                                      },
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(
-                                          0xFF6A1B9A,
-                                        ),
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 32,
-                                          vertical: 16,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
-                                          ),
-                                        ),
-                                      ),
-                                      child: const Text('Save Template'),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                          const SizedBox(height: 15),
+                          TextField(
+                            controller: nameController,
+                            decoration: InputDecoration(
+                              labelText: 'Parameter Name',
+                              hintText: 'e.g. Chest, Shoulder, Waist',
+                              prefixIcon: const Icon(
+                                Icons.straighten_outlined,
+                                color: Color(0xFF6A1B9A),
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
+                          ),
+                          const SizedBox(height: 15),
+                          DropdownButtonFormField<String>(
+                            value: selectedUnit,
+                            decoration: InputDecoration(
+                              labelText: 'Unit',
+                              prefixIcon: const Icon(
+                                Icons.square_foot_outlined,
+                                color: Color(0xFF6A1B9A),
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            items: const [
+                              DropdownMenuItem(value: 'INCH', child: Text('INCH')),
+                              DropdownMenuItem(value: 'CM', child: Text('CM')),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                setDialogState(() {
+                                  selectedUnit = val;
+                                });
+                              }
+                            },
                           ),
                         ],
                       ),
                     ),
-                  );
-                },
-              ),
+                  ),
+                  actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text(
+                        'Discard',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: () async {
+                        if (nameController.text.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Please enter parameter name'),
+                              backgroundColor: Colors.orangeAccent,
+                            ),
+                          );
+                          return;
+                        }
+
+                        try {
+                          if (isEditing) {
+                            // Update placeholder
+                          } else {
+                            await AdminService().createMeasurement(
+                              measurementName: nameController.text.trim().toUpperCase(),
+                              measurementUnit: selectedUnit,
+                            );
+                          }
+                          _loadMeasurements();
+                          if (mounted) {
+                            Navigator.pop(context);
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Error saving parameter: $e'),
+                                backgroundColor: Colors.redAccent,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF6A1B9A),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 25,
+                          vertical: 15,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: Text(
+                        isEditing ? 'Update Changes' : 'Create Parameter',
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         );
       },
-    );
-  }
-
-  Widget _buildField(
-    String label,
-    String hint,
-    TextEditingController controller,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF333333),
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            hintText: hint,
-            filled: true,
-            fillColor: Colors.grey[50],
-            contentPadding: const EdgeInsets.all(16),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey[200]!),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey[200]!),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDropdown(
-    String label,
-    String selected,
-    ValueChanged<String?> onChanged,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF333333),
-          ),
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: Colors.grey[50],
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey[200]!),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey[200]!),
-            ),
-          ),
-          value: selected,
-          items: ['Men\'s Wear', 'Women\'s Wear', 'Wedding Collection']
-              .map(
-                (e) => DropdownMenuItem(
-                  value: e,
-                  child: Text(e, style: const TextStyle(fontSize: 14)),
-                ),
-              )
-              .toList(),
-          onChanged: onChanged,
-        ),
-      ],
     );
   }
 }

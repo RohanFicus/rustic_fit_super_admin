@@ -1,6 +1,9 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
-import '../services/supabase_service.dart';
+import '../models/tailor_model.dart';
+import '../services/admin_service.dart';
 
 class TailorsScreen extends StatefulWidget {
   const TailorsScreen({super.key});
@@ -10,122 +13,71 @@ class TailorsScreen extends StatefulWidget {
 }
 
 class _TailorsScreenState extends State<TailorsScreen> {
-  List<Map<String, dynamic>> _tailors = [];
-  List<Map<String, dynamic>> _requests = [];
+  List<Tailor> _tailors = [];
   bool _isLoading = true;
-  bool _isRequestsLoading = false;
-  String _activeTab = 'Active Tailors'; // 'Active Tailors', 'Pending Requests'
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _loadTailors();
-    _loadRequests();
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text.trim().toLowerCase();
+      });
+    });
   }
 
-  Future<void> _loadRequests() async {
-    setState(() => _isRequestsLoading = true);
-    try {
-      // final data = await SupabaseService().getTailorRequests();
-      final data = <Map<String, dynamic>>[];
-      setState(() {
-        _requests = data.where((r) => r['status'] == 'pending').toList();
-        _isRequestsLoading = false;
-      });
-    } catch (e) {
-      setState(() => _isRequestsLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to load requests: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadTailors() async {
     setState(() => _isLoading = true);
     try {
-      // final data = await SupabaseService().getTailors();
-      final data = <Map<String, dynamic>>[];
+      final data = await AdminService().getTailors();
       setState(() {
         _tailors = data;
         _isLoading = false;
       });
     } catch (e) {
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to load tailors: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to load tailors: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
-  Future<void> _toggleStatus(Map<String, dynamic> tailor) async {
-    final currentStatus = tailor['status']?.toString() ?? 'Active';
-    final newStatus = currentStatus == 'Active' ? 'On Leave' : 'Active';
-    try {
-      // await SupabaseService().updateTailor(tailor['id'].toString(), {
-      //   'status': newStatus,
-      // });
-      _loadTailors();
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to update status: $e'),
-          backgroundColor: Colors.redAccent,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _deleteTailor(Map<String, dynamic> tailor) async {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove Tailor?'),
-        content: Text(
-          'Are you sure you want to remove tailor "${tailor['name']}"? This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                // await SupabaseService().deleteTailor(tailor['id'].toString());
-                _loadTailors();
-                if (mounted) Navigator.pop(context);
-              } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Failed to remove tailor: $e'),
-                    backgroundColor: Colors.redAccent,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _toggleAvailability(Tailor tailor, bool value) async {
+    // Optional status update logic placeholder
   }
 
   @override
   Widget build(BuildContext context) {
+    final filteredTailors = _tailors.where((tailor) {
+      final fullName = tailor.fullName.toLowerCase();
+      final code = tailor.tailorCode.toLowerCase();
+      final email = tailor.email.toLowerCase();
+      final spec = tailor.specialization.toLowerCase();
+      final city = tailor.city.toLowerCase();
+
+      return _searchQuery.isEmpty ||
+          fullName.contains(_searchQuery) ||
+          code.contains(_searchQuery) ||
+          email.contains(_searchQuery) ||
+          spec.contains(_searchQuery) ||
+          city.contains(_searchQuery);
+    }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -139,7 +91,7 @@ class _TailorsScreenState extends State<TailorsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Tailor Management',
+                  'Tailor Directory',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -147,45 +99,92 @@ class _TailorsScreenState extends State<TailorsScreen> {
                   ),
                 ),
                 Text(
-                  'Manage your workshop team and capacity',
+                  'Manage workshop team, capacities, stitching commissions, and service assignments',
                   style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                 ),
               ],
             ),
-            SizedBox(
-              width: MediaQuery.of(context).size.width < 600
-                  ? double.infinity
-                  : null,
-              child: ElevatedButton.icon(
-                onPressed: () => _showTailorFormDialog(context),
-                icon: const Icon(Icons.person_add_rounded, size: 20),
-                label: const Text('Add New Tailor'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6A1B9A),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 15,
-                  ),
-                  shape: RoundedRectangleBorder(
+            Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: [
+                Container(
+                  width: MediaQuery.of(context).size.width < 600
+                      ? double.infinity
+                      : 320,
+                  height: 45,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.02),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                    border: Border.all(color: Colors.grey[200]!),
+                  ),
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: const InputDecoration(
+                      hintText: 'Search by Name, Code, Spec, City...',
+                      hintStyle: TextStyle(fontSize: 13, color: Colors.grey),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        color: Colors.grey,
+                        size: 18,
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(vertical: 11),
+                    ),
                   ),
                 ),
-              ),
+                SizedBox(
+                  width: MediaQuery.of(context).size.width < 600
+                      ? double.infinity
+                      : null,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _showTailorDialog(),
+                    icon: const Icon(Icons.person_add_rounded, size: 20),
+                    label: const Text('Add Tailor'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF6A1B9A),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 15,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-        const SizedBox(height: 25),
-        Row(
-          children: [
-            _buildTabChip('Active Tailors', _tailors.length),
-            const SizedBox(width: 12),
-            _buildTabChip('Pending Requests', _requests.length),
-          ],
-        ),
-        const SizedBox(height: 25),
-        _activeTab == 'Active Tailors'
-            ? _isLoading
+        const SizedBox(height: 30),
+
+        // Tailors Table
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.02),
+                blurRadius: 15,
+                offset: const Offset(0, 8),
+              ),
+            ],
+            border: Border.all(color: Colors.grey[100]!),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _isLoading
                   ? const Center(
                       child: Padding(
                         padding: EdgeInsets.all(50.0),
@@ -194,750 +193,384 @@ class _TailorsScreenState extends State<TailorsScreen> {
                         ),
                       ),
                     )
-                  : _tailors.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(50.0),
-                        child: Text('No tailors registered.'),
-                      ),
-                    )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isMobile = constraints.maxWidth < 600;
-                        return GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate:
-                              SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 450,
-                                mainAxisExtent: isMobile ? 180 : 240,
-                                crossAxisSpacing: 16,
-                                mainAxisSpacing: 16,
-                              ),
-                          itemCount: _tailors.length,
-                          itemBuilder: (context, index) {
-                            return _buildTailorCard(_tailors[index]);
-                          },
-                        );
-                      },
-                    )
-            : _buildRequestsView(),
-      ],
-    );
-  }
-
-  Widget _buildTailorCard(Map<String, dynamic> tailor) {
-    bool isActive = tailor['status'] == 'Active';
-    final isMobile = MediaQuery.of(context).size.width < 600;
-    final rating = tailor['rating']?.toString() ?? '5.0';
-    final experience = tailor['experience']?.toString() ?? '0 Years';
-    final imageUrl = tailor['image_url']?.toString() ?? '';
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _showTailorDetailsDialog(tailor),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: EdgeInsets.all(isMobile ? 12 : 16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 15,
-                offset: const Offset(0, 8),
-              ),
-            ],
-            border: Border.all(color: Colors.grey[100]!),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: isMobile ? 20 : 24,
-                    backgroundColor: const Color(0xFFF3E5F5),
-                    backgroundImage: imageUrl.isNotEmpty
-                        ? NetworkImage(imageUrl)
-                        : null,
-                    child: imageUrl.isEmpty
-                        ? Text(
-                            tailor['name'] != null ? tailor['name'][0] : 'T',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tailor['name'] ?? '',
-                          style: TextStyle(
-                            fontSize: isMobile ? 14 : 16,
-                            fontWeight: FontWeight.bold,
+                  : filteredTailors.isEmpty
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(50.0),
+                            child: Text('No tailors found.'),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          tailor['specialization'] ?? 'General Tailoring',
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: isMobile ? 11 : 12,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    onSelected: (val) {
-                      if (val == 'delete') {
-                        _deleteTailor(tailor);
-                      } else if (val == 'toggle') {
-                        _toggleStatus(tailor);
-                      } else if (val == 'edit') {
-                        _showTailorFormDialog(context, tailor: tailor);
-                      } else if (val == 'password') {
-                        _showChangePasswordDialog(context, tailor);
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      const PopupMenuItem(
-                        value: 'edit',
-                        child: Text('Edit Profile'),
-                      ),
-                      const PopupMenuItem(
-                        value: 'password',
-                        child: Text('Change Password'),
-                      ),
-                      PopupMenuItem(
-                        value: 'toggle',
-                        child: Text(
-                          isActive ? 'Mark as On Leave' : 'Mark as Active',
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Text(
-                          'Delete Tailor',
-                          style: TextStyle(color: Colors.red),
-                        ),
-                      ),
-                    ],
-                    icon: const Icon(Icons.more_vert, color: Colors.grey),
-                  ),
-                ],
-              ),
-              Container(
-                padding: EdgeInsets.all(isMobile ? 8 : 12),
-                decoration: BoxDecoration(
-                  color: Colors.grey[50],
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildStatItem('Exp', experience),
-                    _buildStatItem('Rating', '⭐ $rating'),
-                  ],
-                ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _showTailorDetailsDialog(tailor),
-                      style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(
-                          vertical: isMobile ? 8 : 12,
-                        ),
-                        side: BorderSide(color: Colors.grey[200]!),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        'Profile',
-                        style: TextStyle(
-                          fontSize: isMobile ? 11 : 12,
-                          color: Colors.black87,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () => _toggleStatus(tailor),
-                      style: ElevatedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(
-                          vertical: isMobile ? 8 : 12,
-                        ),
-                        backgroundColor: const Color(
-                          0xFF6A1B9A,
-                        ).withOpacity(0.1),
-                        foregroundColor: const Color(0xFF6A1B9A),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        isActive ? 'Leave' : 'Activate',
-                        style: TextStyle(
-                          fontSize: isMobile ? 11 : 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatItem(String label, String value) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 13,
-            color: Color(0xFF333333),
-          ),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.grey[500],
-            fontSize: 10,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _showTailorFormDialog(
-    BuildContext context, {
-    Map<String, dynamic>? tailor,
-  }) {
-    final isEditing = tailor != null;
-    final nameController = TextEditingController(
-      text: isEditing ? tailor['name'] : '',
-    );
-    final specController = TextEditingController(
-      text: isEditing ? tailor['specialization'] : '',
-    );
-    final expController = TextEditingController(
-      text: isEditing ? tailor['experience'] : '',
-    );
-    final phoneController = TextEditingController(
-      text: isEditing ? (tailor['phone'] ?? '') : '',
-    );
-    final emailController = TextEditingController(
-      text: isEditing ? tailor['email'] : '',
-    );
-    final passwordController = TextEditingController();
-
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: '',
-      transitionDuration: const Duration(milliseconds: 250),
-      pageBuilder: (context, anim1, anim2) => Container(),
-      transitionBuilder: (context, anim1, anim2, child) {
-        return Transform.scale(
-          scale: CurvedAnimation(
-            parent: anim1,
-            curve: Curves.easeOutBack,
-          ).value.clamp(0.8, 1.0),
-          child: FadeTransition(
-            opacity: anim1,
-            child: AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              contentPadding: EdgeInsets.zero,
-              content: Container(
-                width: MediaQuery.of(context).size.width * 0.9,
-                constraints: const BoxConstraints(maxWidth: 500),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF6A1B9A),
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(20),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            isEditing
-                                ? Icons.edit_note_rounded
-                                : Icons.person_add_rounded,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                          const SizedBox(width: 16),
-                          Text(
-                            isEditing
-                                ? 'Edit Tailor Profile'
-                                : 'Add New Tailor',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        children: [
-                          _buildDialogField(
-                            Icons.person_outline_rounded,
-                            'Full Name',
-                            'e.g. Master Ji',
-                            nameController,
-                          ),
-                          const SizedBox(height: 16),
-                          _buildDialogField(
-                            Icons.star_outline_rounded,
-                            'Specialization',
-                            'e.g. Suits, Lehengas',
-                            specController,
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildDialogField(
-                                  Icons.history_rounded,
-                                  'Experience',
-                                  'e.g. 5 Years',
-                                  expController,
+                        )
+                      : LayoutBuilder(
+                          builder: (context, constraints) {
+                            return SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minWidth: constraints.maxWidth,
                                 ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: _buildDialogField(
-                                  Icons.phone_iphone_rounded,
-                                  'Phone',
-                                  '+91',
-                                  phoneController,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          _buildDialogField(
-                            Icons.alternate_email_rounded,
-                            'Email Address (Credentials)',
-                            'tailor@ruscfit.com',
-                            emailController,
-                            readOnly: isEditing,
-                          ),
-                          if (!isEditing) ...[
-                            const SizedBox(height: 16),
-                            _buildDialogField(
-                              Icons.lock_outline_rounded,
-                              'Password (Credentials)',
-                              '••••••••',
-                              passwordController,
-                              obscureText: true,
-                            ),
-                          ],
-                          const SizedBox(height: 24),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: Text(
-                                  'Discard',
-                                  style: TextStyle(color: Colors.grey[600]),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              ElevatedButton(
-                                onPressed: () async {
-                                  if (nameController.text.isNotEmpty &&
-                                      emailController.text.isNotEmpty &&
-                                      (isEditing ||
-                                          passwordController.text.isNotEmpty)) {
-                                    try {
-                                      /*
-                                      if (isEditing) {
-                                        // Update Tailor profile
-                                        final payload = {
-                                          'name': nameController.text.trim(),
-                                          'specialization': specController.text.trim(),
-                                          'experience': expController.text.trim(),
-                                          'phone': phoneController.text.trim(),
-                                        };
-                                        await SupabaseService().updateTailor(
-                                          tailor['id'].toString(),
-                                          payload,
-                                        );
-                                        _loadTailors();
-                                        if (mounted) Navigator.pop(context);
-                                      } else {
-                                        // 1. Register Auth credentials
-                                        final uid = await SupabaseService().registerUserCredentials(
-                                          emailController.text.trim(),
-                                          passwordController.text,
-                                        );
-
-                                        // 2. Create Tailor profile linked via uid
-                                        final payload = {
-                                          'id': uid,
-                                          'name': nameController.text.trim(),
-                                          'email': emailController.text.trim(),
-                                          'specialization': specController.text.trim(),
-                                          'experience': expController.text.trim(),
-                                          'phone': phoneController.text.trim(),
-                                          'status': 'Active',
-                                          'rating': 5.0,
-                                        };
-                                        await SupabaseService().createTailor(payload);
-                                        _loadTailors();
-                                        if (mounted) Navigator.pop(context);
-                                      }
-                                      */
-                                      _loadTailors();
-                                      if (mounted) Navigator.pop(context);
-                                    } catch (e) {
-                                      String errorMessage =
-                                          'Failed to save tailor details: $e';
-                                      if (e.toString().contains(
-                                        'over_email_send_rate_limit',
-                                      )) {
-                                        errorMessage =
-                                            'Email rate limit reached. Please disable "Confirm Email" in your Supabase Auth providers dashboard.';
-                                      } else if (e.toString().contains(
-                                            '23505',
-                                          ) ||
-                                          e.toString().contains(
-                                            'duplicate key',
-                                          )) {
-                                        errorMessage =
-                                            'A tailor with this email is already registered.';
-                                      }
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(errorMessage),
-                                          backgroundColor: Colors.redAccent,
-                                          behavior: SnackBarBehavior.floating,
+                                child: DataTable(
+                                  headingRowHeight: 56,
+                                  dataRowHeight: 76,
+                                  horizontalMargin: 24,
+                                  columnSpacing: 24,
+                                  headingRowColor: WidgetStateProperty.all(
+                                    Colors.grey[50],
+                                  ),
+                                  columns: const [
+                                    DataColumn(
+                                      label: Text(
+                                        'TAILOR',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Colors.grey,
                                         ),
-                                      );
-                                    }
-                                  } else {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          isEditing
-                                              ? 'Name and Email are required.'
-                                              : 'Name, Email and Password are required.',
-                                        ),
-                                        backgroundColor: Colors.orangeAccent,
-                                        behavior: SnackBarBehavior.floating,
                                       ),
-                                    );
-                                  }
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF6A1B9A),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 32,
-                                    vertical: 16,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                child: Text(
-                                  isEditing
-                                      ? 'Update Profile'
-                                      : 'Register Tailor',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                    ),
+                                    DataColumn(
+                                      label: Text(
+                                        'CONTACT INFO',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
+                                    DataColumn(
+                                      label: Text(
+                                        'RATING & EXP',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
+                                    DataColumn(
+                                      label: Text(
+                                        'ORDERS & EARNINGS',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
+                                    DataColumn(
+                                      label: Text(
+                                        'AVAILABILITY',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
+                                    DataColumn(
+                                      label: Text(
+                                        'ACTIONS',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  rows: filteredTailors
+                                      .map((tailor) => _buildTailorRow(tailor))
+                                      .toList(),
                                 ),
                               ),
-                            ],
-                          ),
-                        ],
-                      ),
+                            );
+                          },
+                        ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  DataRow _buildTailorRow(Tailor tailor) {
+    final name = tailor.fullName;
+    final email = tailor.email.isNotEmpty ? tailor.email : 'N/A';
+    final phone = tailor.mobile.isNotEmpty
+        ? '+${tailor.countryCode} ${tailor.mobile}'
+        : 'N/A';
+    final code = tailor.tailorCode;
+    final exp = '${tailor.experienceYears} Yrs';
+    final rating = tailor.rating;
+
+    final isAvailable = tailor.isAvailable;
+
+    return DataRow(
+      cells: [
+        DataCell(
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: const Color(0xFFF3E5F5),
+                backgroundImage: tailor.profileImage.isNotEmpty
+                    ? NetworkImage(tailor.profileImage)
+                    : null,
+                child: tailor.profileImage.isEmpty
+                    ? Text(
+                        name.isNotEmpty ? name[0].toUpperCase() : 'T',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF6A1B9A),
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
                     ),
-                  ],
-                ),
+                  ),
+                  Text(
+                    code,
+                    style: TextStyle(color: Colors.grey[500], fontSize: 11),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        DataCell(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(email, style: const TextStyle(fontSize: 13)),
+              Text(
+                phone,
+                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        DataCell(
+          Row(
+            children: [
+              const Icon(Icons.star, color: Colors.amber, size: 16),
+              const SizedBox(width: 4),
+              Text(
+                rating,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              Text(
+                ' ($exp)',
+                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        DataCell(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '₹${tailor.totalEarnings}',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              Text(
+                '${tailor.completedOrders} Completed',
+                style: TextStyle(color: Colors.grey[600], fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+        DataCell(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: isAvailable ? Colors.green[50] : Colors.orange[50],
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              isAvailable ? 'AVAILABLE' : 'ON LEAVE',
+              style: TextStyle(
+                color: isAvailable ? Colors.green[700] : Colors.orange[700],
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ),
-        );
-      },
+        ),
+        DataCell(
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(
+                  Icons.visibility_outlined,
+                  size: 20,
+                  color: Colors.grey,
+                ),
+                onPressed: () => _showTailorDetailsDialog(tailor),
+                tooltip: 'View Profile',
+              ),
+              Transform.scale(
+                scale: 0.7,
+                child: Switch(
+                  value: isAvailable,
+                  onChanged: (val) => _toggleAvailability(tailor, val),
+                  activeColor: const Color(0xFF6A1B9A),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  void _showTailorDetailsDialog(Map<String, dynamic> tailor) {
-    final rating = tailor['rating']?.toString() ?? '5.0';
-    final experience = tailor['experience']?.toString() ?? '0 Years';
-    final imageUrl = tailor['image_url']?.toString() ?? '';
-    final name = tailor['name'] ?? '';
-    final email = tailor['email'] ?? 'No email registered';
-    final phone = tailor['phone'] ?? 'Not provided';
-    final specialization = tailor['specialization'] ?? 'General Tailoring';
-    final status = tailor['status'] ?? 'Active';
-    final isActive = status == 'Active';
+  void _showTailorDetailsDialog(Tailor tailor) {
+    final name = tailor.fullName;
+    final email = tailor.email.isNotEmpty ? tailor.email : 'N/A';
+    final phone = tailor.mobile.isNotEmpty
+        ? '+${tailor.countryCode} ${tailor.mobile}'
+        : 'N/A';
+    final fullAddress = '${tailor.address}, ${tailor.city}, ${tailor.state} - ${tailor.pincode}';
 
     showGeneralDialog(
       context: context,
       barrierDismissible: true,
       barrierLabel: '',
-      transitionDuration: const Duration(milliseconds: 250),
+      transitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (context, anim1, anim2) => Container(),
       transitionBuilder: (context, anim1, anim2, child) {
-        return Transform.scale(
-          scale: CurvedAnimation(
-            parent: anim1,
-            curve: Curves.easeOutBack,
-          ).value.clamp(0.8, 1.0),
-          child: FadeTransition(
-            opacity: anim1,
-            child: AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              contentPadding: EdgeInsets.zero,
-              content: Container(
-                width: MediaQuery.of(context).size.width * 0.9,
-                constraints: const BoxConstraints(maxWidth: 500),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 20,
-                      ),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF6A1B9A),
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(20),
+        return FadeTransition(
+          opacity: anim1,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            contentPadding: EdgeInsets.zero,
+            content: Container(
+              width: MediaQuery.of(context).size.width * 0.9,
+              constraints: const BoxConstraints(maxWidth: 550, maxHeight: 750),
+              child: Column(
+                children: [
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        height: 120,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF3E5F5),
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(20),
+                          ),
                         ),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Tailor Profile Details',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () => Navigator.pop(context),
-                            icon: const Icon(
-                              Icons.close,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ],
+                      Positioned(
+                        top: 20,
+                        right: 20,
+                        child: IconButton(
+                          icon: const Icon(Icons.close, color: Color(0xFF6A1B9A)),
+                          onPressed: () => Navigator.pop(context),
+                        ),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        children: [
-                          CircleAvatar(
-                            radius: 40,
-                            backgroundColor: const Color(0xFFF3E5F5),
-                            backgroundImage: imageUrl.isNotEmpty
-                                ? NetworkImage(imageUrl)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 60),
+                        child: CircleAvatar(
+                          radius: 50,
+                          backgroundColor: Colors.white,
+                          child: CircleAvatar(
+                            radius: 46,
+                            backgroundColor: const Color(0xFFE3F2FD),
+                            backgroundImage: tailor.profileImage.isNotEmpty
+                                ? NetworkImage(tailor.profileImage)
                                 : null,
-                            child: imageUrl.isEmpty
+                            child: tailor.profileImage.isEmpty
                                 ? Text(
-                                    name.isNotEmpty
-                                        ? name[0].toUpperCase()
-                                        : 'T',
+                                    name.isNotEmpty ? name[0].toUpperCase() : 'T',
                                     style: const TextStyle(
+                                      fontSize: 36,
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 32,
                                       color: Color(0xFF6A1B9A),
                                     ),
                                   )
                                 : null,
                           ),
-                          const SizedBox(height: 16),
-                          Text(
-                            name,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF333333),
-                            ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'Tailor Code: ${tailor.tailorCode}',
+                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                  ),
+                  const SizedBox(height: 20),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _detailItem(
+                            Icons.star_outline_rounded,
+                            'Rating / Experience',
+                            '⭐ ${tailor.rating} (${tailor.experienceYears} Years)',
                           ),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isActive
-                                  ? Colors.green.withOpacity(0.1)
-                                  : Colors.grey.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              status.toUpperCase(),
-                              style: TextStyle(
-                                color: isActive
-                                    ? Colors.green
-                                    : Colors.grey[700],
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          const Divider(),
-                          const SizedBox(height: 12),
-                          _buildDetailRow(
-                            Icons.star_rounded,
-                            'Rating',
-                            '⭐ $rating',
-                          ),
-                          const SizedBox(height: 12),
-                          _buildDetailRow(
-                            Icons.checkroom_rounded,
+                          _detailItem(
+                            Icons.construction_outlined,
                             'Specialization',
-                            specialization,
+                            tailor.specialization.isNotEmpty
+                                ? tailor.specialization
+                                : 'No specialization defined.',
                           ),
-                          const SizedBox(height: 12),
-                          _buildDetailRow(
-                            Icons.history_rounded,
-                            'Experience',
-                            experience,
+                          _detailItem(
+                            Icons.alternate_email_rounded,
+                            'Email Address',
+                            email,
                           ),
-                          const SizedBox(height: 12),
-                          _buildDetailRow(
+                          _detailItem(
                             Icons.phone_android_rounded,
-                            'Phone',
+                            'Phone Number',
                             phone,
                           ),
-                          const SizedBox(height: 12),
-                          _buildDetailRow(Icons.email_rounded, 'Email', email),
-                          const SizedBox(height: 24),
-                          const Divider(),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _showTailorFormDialog(
-                                      context,
-                                      tailor: tailor,
-                                    );
-                                  },
-                                  icon: const Icon(
-                                    Icons.edit_rounded,
-                                    size: 16,
-                                    color: Color(0xFF6A1B9A),
-                                  ),
-                                  label: const Text(
-                                    'Edit Profile',
-                                    style: TextStyle(
-                                      color: Color(0xFF6A1B9A),
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 14,
-                                    ),
-                                    side: const BorderSide(
-                                      color: Color(0xFF6A1B9A),
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF6A1B9A),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 14,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  child: const Text('Close'),
-                                ),
-                              ),
-                            ],
+                          _detailItem(
+                            Icons.percent_outlined,
+                            'Stitching Commission',
+                            '${tailor.stitchingCommissionPercent}%',
                           ),
-                          const SizedBox(height: 12),
-                          TextButton.icon(
-                            onPressed: () {
-                              Navigator.pop(context);
-                              _showChangePasswordDialog(context, tailor);
-                            },
-                            icon: const Icon(
-                              Icons.lock_reset_rounded,
-                              size: 18,
-                              color: Colors.orangeAccent,
-                            ),
-                            label: const Text(
-                              'Reset / Change Password',
-                              style: TextStyle(
-                                color: Colors.orangeAccent,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                          _detailItem(
+                            Icons.home_work_outlined,
+                            'Visit Charge',
+                            '₹${tailor.visitCharge}',
+                          ),
+                          _detailItem(
+                            Icons.location_on_outlined,
+                            'Workshop Address',
+                            fullAddress,
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
               ),
             ),
           ),
@@ -946,42 +579,25 @@ class _TailorsScreenState extends State<TailorsScreen> {
     );
   }
 
-  Widget _buildDetailRow(IconData icon, String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, size: 18, color: const Color(0xFF6A1B9A).withOpacity(0.7)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(color: Colors.grey[500], fontSize: 11),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                  color: Color(0xFF333333),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _showChangePasswordDialog(
-    BuildContext context,
-    Map<String, dynamic> tailor,
-  ) {
+  void _showTailorDialog() {
+    final firstNameController = TextEditingController();
+    final lastNameController = TextEditingController();
+    final emailController = TextEditingController();
     final passwordController = TextEditingController();
-    final confirmController = TextEditingController();
+    final mobileController = TextEditingController();
+    final countryCodeController = TextEditingController(text: '91');
+    final expController = TextEditingController(text: '1');
+    final specController = TextEditingController();
+    final addressController = TextEditingController();
+    final cityController = TextEditingController();
+    final stateController = TextEditingController();
+    final pincodeController = TextEditingController();
+    final visitChargeController = TextEditingController(text: '0');
+    final commissionController = TextEditingController(text: '1');
+
+    Uint8List? mainImageBytes;
+    String? mainImageFileName;
+    final ImagePicker picker = ImagePicker();
 
     showGeneralDialog(
       context: context,
@@ -1002,161 +618,311 @@ class _TailorsScreenState extends State<TailorsScreen> {
                 borderRadius: BorderRadius.circular(20),
               ),
               contentPadding: EdgeInsets.zero,
-              content: Container(
-                width: MediaQuery.of(context).size.width * 0.9,
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF6A1B9A),
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(20),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.lock_reset_rounded,
-                            color: Colors.white,
-                            size: 24,
+              content: StatefulBuilder(
+                builder: (context, setDialogState) {
+                  return Container(
+                    width: MediaQuery.of(context).size.width * 0.9,
+                    constraints: const BoxConstraints(maxWidth: 700, maxHeight: 800),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF6A1B9A),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(20),
+                            ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.person_add_alt_1_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                              const SizedBox(width: 16),
+                              Text(
+                                'Register New Tailor',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(24),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'Change Password',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.person_outline,
+                                        'First Name',
+                                        'e.g. Sunil',
+                                        firstNameController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.person_outline,
+                                        'Last Name',
+                                        'e.g. Verma',
+                                        lastNameController,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                Text(
-                                  tailor['name'] ?? '',
-                                  style: TextStyle(
-                                    color: Colors.white.withOpacity(0.8),
-                                    fontSize: 11,
-                                  ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.email_outlined,
+                                        'Email Address',
+                                        'sunil.verma@rusticfit.com',
+                                        emailController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.lock_outline,
+                                        'Password',
+                                        '••••••••',
+                                        passwordController,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 2,
+                                      child: _buildDialogField(
+                                        Icons.public_outlined,
+                                        'Code',
+                                        '91',
+                                        countryCodeController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      flex: 5,
+                                      child: _buildDialogField(
+                                        Icons.phone_android_outlined,
+                                        'Mobile Number',
+                                        '9876543210',
+                                        mobileController,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.timeline_outlined,
+                                        'Experience Years',
+                                        '1',
+                                        expController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.percent_outlined,
+                                        'Stitching Commission (%)',
+                                        '1.00',
+                                        commissionController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.monetization_on_outlined,
+                                        'Visit Charge',
+                                        '0.00',
+                                        visitChargeController,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                _buildDialogField(
+                                  Icons.star_outline_rounded,
+                                  'Specialization',
+                                  'e.g. Suit Stitching, Custom Shirt fit',
+                                  specController,
+                                ),
+                                const SizedBox(height: 16),
+                                _buildDialogField(
+                                  Icons.home_outlined,
+                                  'Workshop Address Line',
+                                  'e.g. House No. 1',
+                                  addressController,
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.location_city_outlined,
+                                        'City',
+                                        'e.g. Faridabad',
+                                        cityController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.map_outlined,
+                                        'State',
+                                        'e.g. Haryana',
+                                        stateController,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: _buildDialogField(
+                                        Icons.pin_drop_outlined,
+                                        'Pincode',
+                                        '1600068',
+                                        pincodeController,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 24),
+                                Row(
+                                  children: [
+                                    if (mainImageBytes != null)
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Image.memory(
+                                          mainImageBytes!,
+                                          height: 80,
+                                          width: 80,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      )
+                                    else
+                                      Container(
+                                        height: 80,
+                                        width: 80,
+                                        decoration: BoxDecoration(
+                                          color: Colors.grey[200],
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: const Icon(Icons.person, size: 30, color: Colors.grey),
+                                      ),
+                                    const SizedBox(width: 16),
+                                    ElevatedButton.icon(
+                                      onPressed: () async {
+                                        final XFile? file = await picker.pickImage(source: ImageSource.gallery);
+                                        if (file != null) {
+                                          final bytes = await file.readAsBytes();
+                                          setDialogState(() {
+                                            mainImageBytes = bytes;
+                                            mainImageFileName = file.name;
+                                          });
+                                        }
+                                      },
+                                      icon: const Icon(Icons.photo_library_outlined, size: 16),
+                                      label: const Text('Pick Profile Photo'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(0xFF6A1B9A),
+                                        foregroundColor: Colors.white,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        children: [
-                          _buildDialogField(
-                            Icons.lock_outline_rounded,
-                            'New Password',
-                            '••••••••',
-                            passwordController,
-                            obscureText: true,
-                          ),
-                          const SizedBox(height: 16),
-                          _buildDialogField(
-                            Icons.lock_outline_rounded,
-                            'Confirm New Password',
-                            '••••••••',
-                            confirmController,
-                            obscureText: true,
-                          ),
-                          const SizedBox(height: 24),
-                          Row(
+                        ),
+                        const Divider(height: 1),
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
                               TextButton(
                                 onPressed: () => Navigator.pop(context),
-                                child: Text(
-                                  'Cancel',
-                                  style: TextStyle(color: Colors.grey[600]),
-                                ),
+                                child: Text('Cancel', style: TextStyle(color: Colors.grey[600])),
                               ),
                               const SizedBox(width: 12),
                               ElevatedButton(
                                 onPressed: () async {
-                                  final password = passwordController.text;
-                                  final confirm = confirmController.text;
-                                  if (password.length < 6) {
+                                  if (firstNameController.text.isEmpty ||
+                                      lastNameController.text.isEmpty ||
+                                      emailController.text.isEmpty ||
+                                      passwordController.text.isEmpty ||
+                                      mobileController.text.isEmpty) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Password must be at least 6 characters long.',
-                                        ),
-                                        backgroundColor: Colors.orangeAccent,
-                                      ),
+                                      const SnackBar(content: Text('Please fill all required profile fields')),
                                     );
                                     return;
                                   }
-                                  if (password != confirm) {
+
+                                  try {
+                                    await AdminService().createTailor(
+                                      firstName: firstNameController.text.trim(),
+                                      lastName: lastNameController.text.trim(),
+                                      email: emailController.text.trim(),
+                                      password: passwordController.text.trim(),
+                                      mobile: mobileController.text.trim(),
+                                      countryCode: countryCodeController.text.trim(),
+                                      experienceYears: int.tryParse(expController.text) ?? 1,
+                                      specialization: specController.text.trim(),
+                                      address: addressController.text.trim(),
+                                      city: cityController.text.trim(),
+                                      state: stateController.text.trim(),
+                                      pincode: pincodeController.text.trim(),
+                                      visitCharge: double.tryParse(visitChargeController.text) ?? 0.0,
+                                      stitchingCommissionPercent: double.tryParse(commissionController.text) ?? 1.0,
+                                      profileImageBytes: mainImageBytes,
+                                      profileImageFileName: mainImageFileName,
+                                    );
+                                    _loadTailors();
+                                    if (mounted) Navigator.pop(context);
+                                  } catch (e) {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Passwords do not match.',
-                                        ),
+                                      SnackBar(
+                                        content: Text('Failed to register tailor: $e'),
                                         backgroundColor: Colors.redAccent,
                                       ),
                                     );
-                                    return;
-                                  }
-                                  try {
-                                    /*
-                                    await SupabaseService().adminUpdateUserPassword(
-                                      tailor['id'].toString(),
-                                      password,
-                                    );
-                                    */
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Password updated successfully!',
-                                          ),
-                                          backgroundColor: Colors.green,
-                                        ),
-                                      );
-                                      Navigator.pop(context);
-                                    }
-                                  } catch (e) {
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            'Failed to reset password: $e',
-                                          ),
-                                          backgroundColor: Colors.redAccent,
-                                        ),
-                                      );
-                                    }
                                   }
                                 },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFF6A1B9A),
                                   foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
+                                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                 ),
-                                child: const Text('Update Password'),
+                                child: const Text('Add Tailor', style: TextStyle(fontWeight: FontWeight.bold)),
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
           ),
@@ -1169,17 +935,15 @@ class _TailorsScreenState extends State<TailorsScreen> {
     IconData icon,
     String label,
     String hint,
-    TextEditingController ctrl, {
-    bool readOnly = false,
-    bool obscureText = false,
-  }) {
+    TextEditingController ctrl,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: 12,
             fontWeight: FontWeight.bold,
             color: Color(0xFF333333),
           ),
@@ -1187,32 +951,27 @@ class _TailorsScreenState extends State<TailorsScreen> {
         const SizedBox(height: 8),
         TextField(
           controller: ctrl,
-          readOnly: readOnly,
-          obscureText: obscureText,
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
             prefixIcon: Icon(
               icon,
-              size: 20,
+              size: 18,
               color: const Color(0xFF6A1B9A).withOpacity(0.5),
             ),
             filled: true,
             fillColor: Colors.grey[50],
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 12,
-            ),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(color: Colors.grey[200]!),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(color: Colors.grey[200]!),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(
                 color: Color(0xFF6A1B9A),
                 width: 1.5,
@@ -1224,501 +983,45 @@ class _TailorsScreenState extends State<TailorsScreen> {
     );
   }
 
-  Widget _buildTabChip(String title, int count) {
-    final isSelected = _activeTab == title;
-    return InkWell(
-      onTap: () => setState(() => _activeTab = title),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF6A1B9A) : Colors.grey[100],
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? const Color(0xFF6A1B9A) : Colors.grey[300]!,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                color: isSelected ? Colors.white : Colors.black87,
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-              ),
-            ),
-            if (count > 0) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? Colors.white.withOpacity(0.2)
-                      : Colors.grey[300],
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  count.toString(),
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.black87,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRequestsView() {
-    if (_isRequestsLoading) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(50.0),
-          child: CircularProgressIndicator(color: Color(0xFF6A1B9A)),
-        ),
-      );
-    }
-    if (_requests.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(50.0),
-          child: Text('No pending registration requests.'),
-        ),
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 450,
-            mainAxisExtent: 220,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: 16,
-          ),
-          itemCount: _requests.length,
-          itemBuilder: (context, index) {
-            return _buildRequestCard(_requests[index]);
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildRequestCard(Map<String, dynamic> request) {
-    final name = request['name'] ?? '';
-    final spec = request['specialization'] ?? '';
-    final exp = request['experience'] ?? '';
-    final email = request['email'] ?? '';
-    final phone = request['phone'] ?? '';
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _detailItem(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: const Color(0xFFE8F5E9),
-                child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : 'R',
-                  style: const TextStyle(
-                    color: Colors.green,
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.grey[100],
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 18, color: const Color(0xFF6A1B9A)),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
+                    color: Colors.grey[500],
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                    ),
-                    Text(
-                      '$spec • $exp',
-                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Email: $email',
-                style: TextStyle(color: Colors.grey[700], fontSize: 12),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Phone: $phone',
-                style: TextStyle(color: Colors.grey[700], fontSize: 12),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _rejectRequest(request),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    side: const BorderSide(color: Colors.red, width: 0.5),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
                   ),
-                  child: const Text('Reject'),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () => _showApproveRequestDialog(context, request),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  child: const Text('Approve'),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
-    );
-  }
-
-  Future<void> _rejectRequest(Map<String, dynamic> request) async {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reject Request?'),
-        content: Text(
-          'Are you sure you want to reject the application from "${request['name']}"?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                // await SupabaseService().updateTailorRequestStatus(request['id'].toString(), 'rejected');
-                _loadRequests();
-                if (mounted) Navigator.pop(context);
-              } catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Failed to reject request: $e'),
-                    backgroundColor: Colors.redAccent,
-                  ),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Reject'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showApproveRequestDialog(
-    BuildContext context,
-    Map<String, dynamic> request,
-  ) {
-    final nameController = TextEditingController(text: request['name']);
-    final specController = TextEditingController(
-      text: request['specialization'],
-    );
-    final expController = TextEditingController(text: request['experience']);
-    final phoneController = TextEditingController(text: request['phone']);
-    final emailController = TextEditingController(text: request['email']);
-    final passwordController = TextEditingController();
-
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: '',
-      transitionDuration: const Duration(milliseconds: 250),
-      pageBuilder: (context, anim1, anim2) => Container(),
-      transitionBuilder: (context, anim1, anim2, child) {
-        return Transform.scale(
-          scale: CurvedAnimation(
-            parent: anim1,
-            curve: Curves.easeOutBack,
-          ).value.clamp(0.8, 1.0),
-          child: FadeTransition(
-            opacity: anim1,
-            child: AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              contentPadding: EdgeInsets.zero,
-              content: Container(
-                width: MediaQuery.of(context).size.width * 0.9,
-                constraints: const BoxConstraints(maxWidth: 500),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: const BoxDecoration(
-                        color: Colors.green,
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(20),
-                        ),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.how_to_reg_rounded,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                          SizedBox(width: 16),
-                          Text(
-                            'Approve Request',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        children: [
-                          _buildDialogField(
-                            Icons.person_outline_rounded,
-                            'Full Name',
-                            'e.g. Master Ji',
-                            nameController,
-                          ),
-                          const SizedBox(height: 16),
-                          _buildDialogField(
-                            Icons.star_outline_rounded,
-                            'Specialization',
-                            'e.g. Suits, Lehengas',
-                            specController,
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildDialogField(
-                                  Icons.history_rounded,
-                                  'Experience',
-                                  'e.g. 5 Years',
-                                  expController,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: _buildDialogField(
-                                  Icons.phone_iphone_rounded,
-                                  'Phone',
-                                  '+91',
-                                  phoneController,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          _buildDialogField(
-                            Icons.alternate_email_rounded,
-                            'Email Address (Credentials)',
-                            'tailor@ruscfit.com',
-                            emailController,
-                          ),
-                          const SizedBox(height: 16),
-                          _buildDialogField(
-                            Icons.lock_outline_rounded,
-                            'Password (Credentials)',
-                            '••••••••',
-                            passwordController,
-                          ),
-                          const SizedBox(height: 24),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: Text(
-                                  'Cancel',
-                                  style: TextStyle(color: Colors.grey[600]),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              ElevatedButton(
-                                onPressed: () async {
-                                  if (nameController.text.isNotEmpty &&
-                                      emailController.text.isNotEmpty &&
-                                      passwordController.text.isNotEmpty) {
-                                    try {
-                                      /*
-                                      // 1. Register Auth credentials
-                                      final uid = await SupabaseService()
-                                          .registerUserCredentials(
-                                        emailController.text.trim(),
-                                        passwordController.text,
-                                      );
-
-                                      // 2. Create Tailor profile linked via uid
-                                      final payload = {
-                                        'id': uid,
-                                        'name': nameController.text.trim(),
-                                        'email': emailController.text.trim(),
-                                        'specialization': specController.text.trim(),
-                                        'experience': expController.text.trim(),
-                                        'status': 'Active',
-                                        'rating': 5.0,
-                                      };
-                                      await SupabaseService().createTailor(payload);
-
-                                      // 3. Mark request as approved
-                                      await SupabaseService().updateTailorRequestStatus(
-                                          request['id'].toString(), 'approved');
-                                      */
-
-                                      _loadTailors();
-                                      _loadRequests();
-
-                                      if (mounted) Navigator.pop(context);
-                                    } catch (e) {
-                                      if (e.toString().contains('23505') ||
-                                          e.toString().contains(
-                                            'duplicate key',
-                                          ) ||
-                                          e.toString().contains(
-                                            'user_already_exists',
-                                          ) ||
-                                          e.toString().contains(
-                                            'User already registered',
-                                          )) {
-                                        try {
-                                          await SupabaseService()
-                                              .updateTailorRequestStatus(
-                                                request['id'].toString(),
-                                                'approved',
-                                              );
-                                          _loadTailors();
-                                          _loadRequests();
-                                          if (mounted) {
-                                            Navigator.pop(context);
-                                            ScaffoldMessenger.of(
-                                              context,
-                                            ).showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Tailor was already registered. Request marked as approved.',
-                                                ),
-                                                backgroundColor: Colors.green,
-                                                behavior:
-                                                    SnackBarBehavior.floating,
-                                              ),
-                                            );
-                                          }
-                                          return;
-                                        } catch (_) {}
-                                      }
-                                      String errorMessage =
-                                          'Failed to approve request: $e';
-                                      if (e.toString().contains(
-                                        'over_email_send_rate_limit',
-                                      )) {
-                                        errorMessage =
-                                            'Email rate limit reached. Please disable "Confirm Email" in your Supabase Auth providers dashboard.';
-                                      }
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(errorMessage),
-                                          backgroundColor: Colors.redAccent,
-                                          behavior: SnackBarBehavior.floating,
-                                        ),
-                                      );
-                                    }
-                                  } else {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Name, Email and Password are required.',
-                                        ),
-                                        backgroundColor: Colors.orangeAccent,
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  }
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.green,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 32,
-                                    vertical: 16,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                child: const Text(
-                                  'Approve & Register',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }
