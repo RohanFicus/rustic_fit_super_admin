@@ -43,7 +43,25 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
   }
 
   Future<void> _toggleActive(Measurement measurement, bool value) async {
-    // Optional status toggle logic placeholder
+    try {
+      await AdminService().updateMeasurement(
+        measurementId: measurement.id,
+        measurementName: measurement.measurementName,
+        measurementUnit: measurement.measurementUnit,
+        isActive: value,
+      );
+      _loadMeasurements();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update measurement status: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -235,6 +253,8 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
               onSelected: (value) {
                 if (value == 'edit') {
                   _showMeasurementDialog(measurement: measurement);
+                } else if (value == 'delete') {
+                  _confirmDelete(measurement);
                 }
               },
               itemBuilder: (context) => [
@@ -246,6 +266,17 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                       Icon(Icons.edit_outlined, size: 16),
                       SizedBox(width: 8),
                       Text('Edit', style: TextStyle(fontSize: 13)),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  height: 35,
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline, size: 16, color: Colors.red),
+                      SizedBox(width: 8),
+                      Text('Delete', style: TextStyle(fontSize: 13, color: Colors.red)),
                     ],
                   ),
                 ),
@@ -268,6 +299,7 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
       text: isEditing ? measurement.measurementName : '',
     );
     String selectedUnit = isEditing ? measurement.measurementUnit : 'INCH';
+    bool isActive = isEditing ? measurement.isActive : true;
 
     showGeneralDialog(
       context: context,
@@ -371,6 +403,28 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
                               }
                             },
                           ),
+                          const SizedBox(height: 15),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Is Active',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                              Switch(
+                                value: isActive,
+                                onChanged: (value) {
+                                  setDialogState(() {
+                                    isActive = value;
+                                  });
+                                },
+                                activeColor: const Color(0xFF6A1B9A),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -399,7 +453,12 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
 
                         try {
                           if (isEditing) {
-                            // Update placeholder
+                            await AdminService().updateMeasurement(
+                              measurementId: measurement.id,
+                              measurementName: nameController.text.trim().toUpperCase(),
+                              measurementUnit: selectedUnit,
+                              isActive: isActive,
+                            );
                           } else {
                             await AdminService().createMeasurement(
                               measurementName: nameController.text.trim().toUpperCase(),
@@ -445,6 +504,50 @@ class _MeasurementsScreenState extends State<MeasurementsScreen> {
           ),
         );
       },
+    );
+  }
+
+  void _confirmDelete(Measurement measurement) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Parameter?'),
+        content: Text(
+          'Are you sure you want to delete "${measurement.measurementName}"? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              try {
+                await AdminService().deleteMeasurement(measurement.id);
+                _loadMeasurements();
+                if (mounted) {
+                  Navigator.pop(context);
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete parameter: $e'),
+                      backgroundColor: Colors.redAccent,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
     );
   }
 }

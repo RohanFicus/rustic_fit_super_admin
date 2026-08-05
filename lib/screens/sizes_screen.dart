@@ -43,7 +43,25 @@ class _SizesScreenState extends State<SizesScreen> {
   }
 
   Future<void> _toggleEnabled(SizeData size, bool value) async {
-    // Placeholder logic for changing status if needed
+    try {
+      await AdminService().updateSize(
+        sizeId: size.id,
+        sizeCode: size.sizeCode,
+        sizeName: size.sizeName,
+        isActive: value,
+      );
+      _loadSizes();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update size status: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -218,6 +236,8 @@ class _SizesScreenState extends State<SizesScreen> {
               onSelected: (value) {
                 if (value == 'edit') {
                   _showSizeDialog(size: size);
+                } else if (value == 'delete') {
+                  _confirmDelete(size);
                 }
               },
               itemBuilder: (context) => [
@@ -229,6 +249,17 @@ class _SizesScreenState extends State<SizesScreen> {
                       Icon(Icons.edit_outlined, size: 16),
                       SizedBox(width: 8),
                       Text('Edit', style: TextStyle(fontSize: 13)),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  height: 35,
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline, size: 16, color: Colors.red),
+                      SizedBox(width: 8),
+                      Text('Delete', style: TextStyle(fontSize: 13, color: Colors.red)),
                     ],
                   ),
                 ),
@@ -406,7 +437,12 @@ class _SizesScreenState extends State<SizesScreen> {
 
                         try {
                           if (isEditing) {
-                            // Update placeholder
+                            await AdminService().updateSize(
+                              sizeId: size.id,
+                              sizeCode: codeController.text.trim(),
+                              sizeName: nameController.text.trim(),
+                              isActive: isActive,
+                            );
                           } else {
                             await AdminService().createSize(
                               sizeCode: codeController.text.trim(),
@@ -453,6 +489,50 @@ class _SizesScreenState extends State<SizesScreen> {
           ),
         );
       },
+    );
+  }
+
+  void _confirmDelete(SizeData size) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Size?'),
+        content: Text(
+          'Are you sure you want to delete "${size.sizeCode} - ${size.sizeName}"? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              try {
+                await AdminService().deleteSize(size.id);
+                _loadSizes();
+                if (mounted) {
+                  Navigator.pop(context);
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete size: $e'),
+                      backgroundColor: Colors.redAccent,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
     );
   }
 }

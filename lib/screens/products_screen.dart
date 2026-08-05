@@ -63,7 +63,44 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Future<void> _toggleProductEnabled(Product product, bool value) async {
-    // Optional status update logic placeholder
+    try {
+      final List<Map<String, String>> sizesPayload = product.productSize
+          .map((s) => {'sizeId': s.sizeId})
+          .toList();
+      final String sizesJson = jsonEncode(sizesPayload);
+
+      final List<Map<String, String>> measurementsPayload = product.productMeasurements
+          .map((m) => {'measurementId': m.measurementId})
+          .toList();
+      final String measurementsJson = jsonEncode(measurementsPayload);
+
+      await AdminService().updateProduct(
+        productId: product.id,
+        categoryId: product.categoryId,
+        subCategoryId: product.subCategoryId,
+        productName: product.productName,
+        description: product.description,
+        productPrice: double.tryParse(product.productPrice) ?? 0.0,
+        stitchingPrice: double.tryParse(product.stitchingPrice) ?? 899.0,
+        fabricDetails: product.fabricDetails,
+        estimatedDeliveryDays: product.estimatedDeliveryDays,
+        productSizesJson: sizesJson,
+        productMeasurementsJson: measurementsJson,
+        productType: product.productType,
+        isActive: value,
+      );
+      _loadData();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update product status: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -226,10 +263,31 @@ class _ProductsScreenState extends State<ProductsScreen> {
                             onSelected: (val) {
                               if (val == 'edit') {
                                 _showProductDialog(product: product);
+                              } else if (val == 'delete') {
+                                _confirmDelete(product);
                               }
                             },
                             itemBuilder: (context) => [
-                              const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.edit_outlined, size: 16),
+                                    SizedBox(width: 8),
+                                    Text('Edit', style: TextStyle(fontSize: 13)),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.delete_outline, size: 16, color: Colors.red),
+                                    SizedBox(width: 8),
+                                    Text('Delete', style: TextStyle(fontSize: 13, color: Colors.red)),
+                                  ],
+                                ),
+                              ),
                             ],
                             icon: const Icon(Icons.more_vert, color: Colors.grey, size: 20),
                           ),
@@ -819,9 +877,26 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                         .toList();
                                     final String measurementsJson = jsonEncode(measurementsPayload);
 
-                                    if (isEditing) {
-                                      // Edit logic placeholder
-                                    } else {
+                                     if (isEditing) {
+                                       await AdminService().updateProduct(
+                                         productId: product.id,
+                                         categoryId: selectedCategoryId!,
+                                         subCategoryId: selectedSubCategoryId!,
+                                         productName: nameController.text.trim(),
+                                         description: descController.text.trim(),
+                                         productPrice: double.tryParse(priceController.text) ?? 0.0,
+                                         stitchingPrice: double.tryParse(stitchingPriceController.text) ?? 899.0,
+                                         fabricDetails: fabricController.text.trim(),
+                                         estimatedDeliveryDays: int.tryParse(estDeliveryDaysController.text) ?? 6,
+                                         productSizesJson: sizesJson,
+                                         productMeasurementsJson: measurementsJson,
+                                         productType: selectedProductType,
+                                         productImageBytes: mainImageBytes,
+                                         productImageFileName: mainImageFileName,
+                                         galleryImagesBytes: galleryImages.isNotEmpty ? galleryImages : null,
+                                         galleryImagesFileNames: galleryImageFileNames.isNotEmpty ? galleryImageFileNames : null,
+                                       );
+                                     } else {
                                       await AdminService().createProduct(
                                         categoryId: selectedCategoryId!,
                                         subCategoryId: selectedSubCategoryId!,
@@ -963,6 +1038,50 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  void _confirmDelete(Product product) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Product?'),
+        content: Text(
+          'Are you sure you want to delete "${product.productName}"? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              try {
+                await AdminService().deleteProduct(product.id);
+                _loadData();
+                if (mounted) {
+                  Navigator.pop(context);
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete product: $e'),
+                      backgroundColor: Colors.redAccent,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
     );
   }
 }

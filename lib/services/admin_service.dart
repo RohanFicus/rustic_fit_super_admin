@@ -74,6 +74,55 @@ class AdminService {
     }
   }
 
+  Future<Category> updateCategory({
+    required String categoryId,
+    required String categoryName,
+    List<int>? imageBytes,
+    String? fileName,
+    bool? isActive,
+  }) async {
+    final url = Uri.parse('$baseUrl/admin/categories/$categoryId');
+    final request = http.MultipartRequest('PUT', url);
+
+    request.headers.addAll(await _getHeaders(isMultipart: true));
+    request.fields['categoryName'] = categoryName;
+    if (isActive != null) {
+      request.fields['isActive'] = isActive.toString();
+    }
+
+    if (imageBytes != null && fileName != null) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'categoryImage',
+          imageBytes,
+          filename: fileName,
+        ),
+      );
+    }
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final jsonResponse = jsonDecode(response.body);
+      return Category.fromJson(jsonResponse['data']);
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to update category');
+    }
+  }
+
+  Future<void> deleteCategory(String categoryId) async {
+    final url = Uri.parse('$baseUrl/admin/categories/$categoryId');
+
+    final response = await http.delete(url, headers: await _getHeaders());
+
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to delete category');
+    }
+  }
+
   // ==========================================
   // SUB-CATEGORIES
   // ==========================================
@@ -126,6 +175,57 @@ class AdminService {
     }
   }
 
+  Future<SubCategory> updateSubCategory({
+    required String subCategoryId,
+    required String categoryId,
+    required String subCategoryName,
+    List<int>? imageBytes,
+    String? fileName,
+    bool? isActive,
+  }) async {
+    final url = Uri.parse('$baseUrl/admin/sub-categories/$subCategoryId');
+    final request = http.MultipartRequest('PUT', url);
+
+    request.headers.addAll(await _getHeaders(isMultipart: true));
+    request.fields['categoryId'] = categoryId;
+    request.fields['subCategoryName'] = subCategoryName;
+    if (isActive != null) {
+      request.fields['isActive'] = isActive.toString();
+    }
+
+    if (imageBytes != null && fileName != null) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'subCategoryImage',
+          imageBytes,
+          filename: fileName,
+        ),
+      );
+    }
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final jsonResponse = jsonDecode(response.body);
+      return SubCategory.fromJson(jsonResponse['data']);
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to update sub-category');
+    }
+  }
+
+  Future<void> deleteSubCategory(String subCategoryId) async {
+    final url = Uri.parse('$baseUrl/admin/sub-categories/$subCategoryId');
+
+    final response = await http.delete(url, headers: await _getHeaders());
+
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to delete sub-category');
+    }
+  }
+
   // ==========================================
   // MEASUREMENTS
   // ==========================================
@@ -165,6 +265,43 @@ class AdminService {
     } else {
       final errorData = jsonDecode(response.body);
       throw Exception(errorData['message'] ?? 'Failed to create measurement');
+    }
+  }
+
+  Future<Measurement> updateMeasurement({
+    required String measurementId,
+    required String measurementName,
+    required String measurementUnit,
+    required bool isActive,
+  }) async {
+    final url = Uri.parse('$baseUrl/admin/measurements/$measurementId');
+    final response = await http.put(
+      url,
+      headers: await _getHeaders(),
+      body: jsonEncode({
+        'measurementName': measurementName,
+        'measurementUnit': measurementUnit,
+        'isActive': isActive,
+      }),
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final jsonResponse = jsonDecode(response.body);
+      return Measurement.fromJson(jsonResponse['data']);
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to update measurement');
+    }
+  }
+
+  Future<void> deleteMeasurement(String measurementId) async {
+    final url = Uri.parse('$baseUrl/admin/measurements/$measurementId');
+
+    final response = await http.delete(url, headers: await _getHeaders());
+
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to delete measurement');
     }
   }
 
@@ -227,6 +364,43 @@ class AdminService {
     }
   }
 
+  Future<SizeData> updateSize({
+    required String sizeId,
+    required String sizeCode,
+    required String sizeName,
+    required bool isActive,
+  }) async {
+    final url = Uri.parse('$baseUrl/admin/sizes/$sizeId');
+    final response = await http.put(
+      url,
+      headers: await _getHeaders(),
+      body: jsonEncode({
+        'sizeCode': sizeCode,
+        'sizeName': sizeName,
+        'isActive': isActive,
+      }),
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final jsonResponse = jsonDecode(response.body);
+      return SizeData.fromJson(jsonResponse['data']);
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to update size');
+    }
+  }
+
+  Future<void> deleteSize(String sizeId) async {
+    final url = Uri.parse('$baseUrl/admin/sizes/$sizeId');
+
+    final response = await http.delete(url, headers: await _getHeaders());
+
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to delete size');
+    }
+  }
+
   // ==========================================
   // SERVICE LOCATIONS
   // ==========================================
@@ -284,6 +458,57 @@ class AdminService {
     } else {
       final errorData = jsonDecode(response.body);
       throw Exception(errorData['message'] ?? 'Failed to create service location');
+    }
+  }
+
+  Future<ServiceLocation> updateServiceLocation({
+    required String serviceLocationId,
+    required String stateName,
+    required String cityName,
+    required String pincode,
+    required double deliveryCharge,
+    required double minimumOrderAmount,
+    required bool pickupAvailable,
+    required bool homeVisitAvailable,
+    required bool deliveryAvailable,
+    required int estimatedDeliveryDays,
+    required bool isActive,
+  }) async {
+    final url = Uri.parse('$baseUrl/admin/service-locations/$serviceLocationId');
+    final response = await http.put(
+      url,
+      headers: await _getHeaders(),
+      body: jsonEncode({
+        'stateName': stateName,
+        'cityName': cityName,
+        'pincode': pincode,
+        'deliveryCharge': deliveryCharge.toStringAsFixed(2),
+        'minimumOrderAmount': minimumOrderAmount.toStringAsFixed(2),
+        'pickupAvailable': pickupAvailable,
+        'homeVisitAvailable': homeVisitAvailable,
+        'deliveryAvailable': deliveryAvailable,
+        'estimatedDeliveryDays': estimatedDeliveryDays,
+        'isActive': isActive,
+      }),
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final jsonResponse = jsonDecode(response.body);
+      return ServiceLocation.fromJson(jsonResponse['data']);
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to update service location');
+    }
+  }
+
+  Future<void> deleteServiceLocation(String serviceLocationId) async {
+    final url = Uri.parse('$baseUrl/admin/service-locations/$serviceLocationId');
+
+    final response = await http.delete(url, headers: await _getHeaders());
+
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to delete service location');
     }
   }
 
@@ -369,6 +594,89 @@ class AdminService {
     }
   }
 
+  Future<Product> updateProduct({
+    required String productId,
+    required String categoryId,
+    required String subCategoryId,
+    required String productName,
+    required String description,
+    required double productPrice,
+    required double stitchingPrice,
+    required String fabricDetails,
+    required int estimatedDeliveryDays,
+    required String productSizesJson,
+    required String productMeasurementsJson,
+    required String productType,
+    List<int>? productImageBytes,
+    String? productImageFileName,
+    List<List<int>>? galleryImagesBytes,
+    List<String>? galleryImagesFileNames,
+    bool? isActive,
+  }) async {
+    final url = Uri.parse('$baseUrl/admin/products/$productId');
+    final request = http.MultipartRequest('PUT', url);
+
+    request.headers.addAll(await _getHeaders(isMultipart: true));
+    request.fields['categoryId'] = categoryId;
+    request.fields['subCategoryId'] = subCategoryId;
+    request.fields['productType'] = productType;
+    request.fields['productName'] = productName;
+    request.fields['description'] = description;
+    request.fields['productPrice'] = productPrice.toString();
+    request.fields['stitchingPrice'] = stitchingPrice.toString();
+    request.fields['fabricDetails'] = fabricDetails;
+    request.fields['estimatedDeliveryDays'] = estimatedDeliveryDays.toString();
+    request.fields['productSizes'] = productSizesJson;
+    request.fields['productMeasurements'] = productMeasurementsJson;
+    if (isActive != null) {
+      request.fields['isActive'] = isActive.toString();
+    }
+
+    if (productImageBytes != null && productImageFileName != null) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'productImage',
+          productImageBytes,
+          filename: productImageFileName,
+        ),
+      );
+    }
+
+    if (galleryImagesBytes != null && galleryImagesFileNames != null) {
+      for (int i = 0; i < galleryImagesBytes.length; i++) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'galleryImages',
+            galleryImagesBytes[i],
+            filename: galleryImagesFileNames[i],
+          ),
+        );
+      }
+    }
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final jsonResponse = jsonDecode(response.body);
+      return Product.fromJson(jsonResponse['data']);
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to update product');
+    }
+  }
+
+  Future<void> deleteProduct(String productId) async {
+    final url = Uri.parse('$baseUrl/admin/products/$productId');
+
+    final response = await http.delete(url, headers: await _getHeaders());
+
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to delete product');
+    }
+  }
+
   // ==========================================
   // CUSTOMERS
   // ==========================================
@@ -385,6 +693,66 @@ class AdminService {
     } else {
       final errorData = jsonDecode(response.body);
       throw Exception(errorData['message'] ?? 'Failed to fetch customers');
+    }
+  }
+
+  Future<Customer?> getCustomerById(String customerId) async {
+    final url = Uri.parse('$baseUrl/admin/customers/$customerId');
+
+    final response = await http.get(url, headers: await _getHeaders());
+
+    if (response.statusCode == 200) {
+      final jsonResponse = jsonDecode(response.body);
+      final customerResponse = CustomerResponse.fromJson(jsonResponse);
+      return customerResponse.data;
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to fetch customer');
+    }
+  }
+
+  Future<List<CustomerAddress>> getCustomerAddresses(String customerId) async {
+    final url = Uri.parse('$baseUrl/admin/customers/$customerId/addresses');
+
+    final response = await http.get(url, headers: await _getHeaders());
+
+    if (response.statusCode == 200) {
+      final jsonResponse = jsonDecode(response.body);
+      final addressesResponse = CustomerAddressesResponse.fromJson(jsonResponse);
+      return addressesResponse.data;
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to fetch customer addresses');
+    }
+  }
+
+  Future<CustomerAddress?> getCustomerAddressById(String addressId) async {
+    final url = Uri.parse('$baseUrl/admin/customers/address/$addressId');
+
+    final response = await http.get(url, headers: await _getHeaders());
+
+    if (response.statusCode == 200) {
+      final jsonResponse = jsonDecode(response.body);
+      final addressResponse = CustomerAddressResponse.fromJson(jsonResponse);
+      return addressResponse.data;
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to fetch address');
+    }
+  }
+
+  Future<Customer?> getCustomerByUserId(String userId) async {
+    final url = Uri.parse('$baseUrl/admin/customers/user/$userId');
+
+    final response = await http.get(url, headers: await _getHeaders());
+
+    if (response.statusCode == 200) {
+      final jsonResponse = jsonDecode(response.body);
+      final customerResponse = CustomerResponse.fromJson(jsonResponse);
+      return customerResponse.data;
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to fetch customer by user ID');
     }
   }
 
@@ -463,6 +831,66 @@ class AdminService {
     } else {
       final errorData = jsonDecode(response.body);
       throw Exception(errorData['message'] ?? 'Failed to create tailor');
+    }
+  }
+
+  Future<Tailor> updateTailor({
+    required String tailorId,
+    required String firstName,
+    required String lastName,
+    required int experienceYears,
+    required String specialization,
+    required String address,
+    required String city,
+    required String state,
+    required String pincode,
+    required double visitCharge,
+    required double stitchingCommissionPercent,
+    List<int>? profileImageBytes,
+    String? profileImageFileName,
+    bool? isAvailable,
+    bool? isActive,
+  }) async {
+    final url = Uri.parse('$baseUrl/admin/tailors/$tailorId');
+    final request = http.MultipartRequest('PUT', url);
+
+    request.headers.addAll(await _getHeaders(isMultipart: true));
+    request.fields['firstName'] = firstName;
+    request.fields['lastName'] = lastName;
+    request.fields['experienceYears'] = experienceYears.toString();
+    request.fields['specialization'] = specialization;
+    request.fields['address'] = address;
+    request.fields['city'] = city;
+    request.fields['state'] = state;
+    request.fields['pincode'] = pincode;
+    request.fields['visitCharge'] = visitCharge.toString();
+    request.fields['stitchingCommissionPercent'] = stitchingCommissionPercent.toString();
+    if (isAvailable != null) {
+      request.fields['isAvailable'] = isAvailable.toString();
+    }
+    if (isActive != null) {
+      request.fields['isActive'] = isActive.toString();
+    }
+
+    if (profileImageBytes != null && profileImageFileName != null) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'profileImage',
+          profileImageBytes,
+          filename: profileImageFileName,
+        ),
+      );
+    }
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final jsonResponse = jsonDecode(response.body);
+      return Tailor.fromJson(jsonResponse['data']);
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to update tailor');
     }
   }
 }

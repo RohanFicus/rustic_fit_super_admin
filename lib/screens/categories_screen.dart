@@ -46,8 +46,24 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   }
 
   Future<void> _toggleEnabled(Category category, bool value) async {
-    // Logic to be implemented with new API
-    _loadCategories();
+    try {
+      await AdminService().updateCategory(
+        categoryId: category.id,
+        categoryName: category.categoryName,
+        isActive: value,
+      );
+      _loadCategories();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update category status: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -458,7 +474,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         if (nameController.text.isNotEmpty) {
                           try {
                             if (isEditing) {
-                              // Update logic to be implemented
+                              await AdminService().updateCategory(
+                                categoryId: category.id,
+                                categoryName: nameController.text.trim(),
+                                imageBytes: selectedImageBytes,
+                                fileName: selectedImageName,
+                              );
                             } else {
                               if (selectedImageBytes == null) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -534,8 +555,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           ElevatedButton(
             onPressed: () async {
               try {
-                // await SupabaseService()
-                //     .deleteCategory(category['id'].toString());
+                await AdminService().deleteCategory(category.id);
                 _loadCategories();
                 if (mounted) {
                   Navigator.pop(context);

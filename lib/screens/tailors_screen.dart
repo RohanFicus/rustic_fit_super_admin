@@ -58,7 +58,34 @@ class _TailorsScreenState extends State<TailorsScreen> {
   }
 
   Future<void> _toggleAvailability(Tailor tailor, bool value) async {
-    // Optional status update logic placeholder
+    try {
+      await AdminService().updateTailor(
+        tailorId: tailor.id,
+        firstName: tailor.firstName,
+        lastName: tailor.lastName,
+        experienceYears: tailor.experienceYears,
+        specialization: tailor.specialization,
+        address: tailor.address,
+        city: tailor.city,
+        state: tailor.state,
+        pincode: tailor.pincode,
+        visitCharge: double.tryParse(tailor.visitCharge) ?? 0.0,
+        stitchingCommissionPercent: double.tryParse(tailor.stitchingCommissionPercent) ?? 1.0,
+        isAvailable: value,
+        isActive: tailor.isActive,
+      );
+      _loadTailors();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update availability: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -167,7 +194,7 @@ class _TailorsScreenState extends State<TailorsScreen> {
         ),
         const SizedBox(height: 30),
 
-        // Tailors Table
+        // Tailor Directory Table
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -210,7 +237,8 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                 ),
                                 child: DataTable(
                                   headingRowHeight: 56,
-                                  dataRowHeight: 76,
+                                  dataRowMinHeight: 76,
+                                  dataRowMaxHeight: 76,
                                   horizontalMargin: 24,
                                   columnSpacing: 24,
                                   headingRowColor: WidgetStateProperty.all(
@@ -421,6 +449,15 @@ class _TailorsScreenState extends State<TailorsScreen> {
                 onPressed: () => _showTailorDetailsDialog(tailor),
                 tooltip: 'View Profile',
               ),
+              IconButton(
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  size: 20,
+                  color: Color(0xFF6A1B9A),
+                ),
+                onPressed: () => _showTailorDialog(tailor: tailor),
+                tooltip: 'Edit Profile',
+              ),
               Transform.scale(
                 scale: 0.7,
                 child: Switch(
@@ -490,7 +527,7 @@ class _TailorsScreenState extends State<TailorsScreen> {
                           backgroundColor: Colors.white,
                           child: CircleAvatar(
                             radius: 46,
-                            backgroundColor: const Color(0xFFE3F2FD),
+                            backgroundColor: const Color(0xFFF3E5F5),
                             backgroundImage: tailor.profileImage.isNotEmpty
                                 ? NetworkImage(tailor.profileImage)
                                 : null,
@@ -529,18 +566,6 @@ class _TailorsScreenState extends State<TailorsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _detailItem(
-                            Icons.star_outline_rounded,
-                            'Rating / Experience',
-                            '⭐ ${tailor.rating} (${tailor.experienceYears} Years)',
-                          ),
-                          _detailItem(
-                            Icons.construction_outlined,
-                            'Specialization',
-                            tailor.specialization.isNotEmpty
-                                ? tailor.specialization
-                                : 'No specialization defined.',
-                          ),
-                          _detailItem(
                             Icons.alternate_email_rounded,
                             'Email Address',
                             email,
@@ -551,17 +576,22 @@ class _TailorsScreenState extends State<TailorsScreen> {
                             phone,
                           ),
                           _detailItem(
-                            Icons.percent_outlined,
-                            'Stitching Commission',
-                            '${tailor.stitchingCommissionPercent}%',
+                            Icons.timeline_outlined,
+                            'Experience Years',
+                            '${tailor.experienceYears} Years',
                           ),
                           _detailItem(
-                            Icons.home_work_outlined,
-                            'Visit Charge',
-                            '₹${tailor.visitCharge}',
+                            Icons.star_outline_rounded,
+                            'Specialization',
+                            tailor.specialization.isNotEmpty ? tailor.specialization : 'N/A',
                           ),
                           _detailItem(
-                            Icons.location_on_outlined,
+                            Icons.monetization_on_outlined,
+                            'Visit Charge & Stitching Comm.',
+                            'Visit Charge: ₹${tailor.visitCharge} | Comm: ${tailor.stitchingCommissionPercent}%',
+                          ),
+                          _detailItem(
+                            Icons.home_outlined,
                             'Workshop Address',
                             fullAddress,
                           ),
@@ -579,21 +609,22 @@ class _TailorsScreenState extends State<TailorsScreen> {
     );
   }
 
-  void _showTailorDialog() {
-    final firstNameController = TextEditingController();
-    final lastNameController = TextEditingController();
-    final emailController = TextEditingController();
+  void _showTailorDialog({Tailor? tailor}) {
+    final isEditing = tailor != null;
+    final firstNameController = TextEditingController(text: isEditing ? tailor.firstName : '');
+    final lastNameController = TextEditingController(text: isEditing ? tailor.lastName : '');
+    final emailController = TextEditingController(text: isEditing ? tailor.email : '');
     final passwordController = TextEditingController();
-    final mobileController = TextEditingController();
-    final countryCodeController = TextEditingController(text: '91');
-    final expController = TextEditingController(text: '1');
-    final specController = TextEditingController();
-    final addressController = TextEditingController();
-    final cityController = TextEditingController();
-    final stateController = TextEditingController();
-    final pincodeController = TextEditingController();
-    final visitChargeController = TextEditingController(text: '0');
-    final commissionController = TextEditingController(text: '1');
+    final mobileController = TextEditingController(text: isEditing ? tailor.mobile : '');
+    final countryCodeController = TextEditingController(text: isEditing ? tailor.countryCode : '91');
+    final expController = TextEditingController(text: isEditing ? tailor.experienceYears.toString() : '1');
+    final specController = TextEditingController(text: isEditing ? tailor.specialization : '');
+    final addressController = TextEditingController(text: isEditing ? tailor.address : '');
+    final cityController = TextEditingController(text: isEditing ? tailor.city : '');
+    final stateController = TextEditingController(text: isEditing ? tailor.state : '');
+    final pincodeController = TextEditingController(text: isEditing ? tailor.pincode : '');
+    final visitChargeController = TextEditingController(text: isEditing ? tailor.visitCharge : '0');
+    final commissionController = TextEditingController(text: isEditing ? tailor.stitchingCommissionPercent : '1');
 
     Uint8List? mainImageBytes;
     String? mainImageFileName;
@@ -638,17 +669,17 @@ class _TailorsScreenState extends State<TailorsScreen> {
                               top: Radius.circular(20),
                             ),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.person_add_alt_1_rounded,
                                 color: Colors.white,
                                 size: 28,
                               ),
                               const SizedBox(width: 16),
                               Text(
-                                'Register New Tailor',
-                                style: TextStyle(
+                                isEditing ? 'Update Tailor Profile' : 'Register New Tailor',
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
@@ -685,52 +716,54 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                   ],
                                 ),
                                 const SizedBox(height: 16),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: _buildDialogField(
-                                        Icons.email_outlined,
-                                        'Email Address',
-                                        'sunil.verma@rusticfit.com',
-                                        emailController,
+                                if (!isEditing) ...[
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _buildDialogField(
+                                          Icons.email_outlined,
+                                          'Email Address',
+                                          'sunil.verma@rusticfit.com',
+                                          emailController,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: _buildDialogField(
-                                        Icons.lock_outline,
-                                        'Password',
-                                        '••••••••',
-                                        passwordController,
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: _buildDialogField(
+                                          Icons.lock_outline,
+                                          'Password',
+                                          '••••••••',
+                                          passwordController,
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 2,
-                                      child: _buildDialogField(
-                                        Icons.public_outlined,
-                                        'Code',
-                                        '91',
-                                        countryCodeController,
+                                    ],
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        flex: 2,
+                                        child: _buildDialogField(
+                                          Icons.public_outlined,
+                                          'Code',
+                                          '91',
+                                          countryCodeController,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      flex: 5,
-                                      child: _buildDialogField(
-                                        Icons.phone_android_outlined,
-                                        'Mobile Number',
-                                        '9876543210',
-                                        mobileController,
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        flex: 5,
+                                        child: _buildDialogField(
+                                          Icons.phone_android_outlined,
+                                          'Mobile Number',
+                                          '9876543210',
+                                          mobileController,
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
                                 Row(
                                   children: [
                                     Expanded(
@@ -819,6 +852,16 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                           fit: BoxFit.cover,
                                         ),
                                       )
+                                    else if (isEditing && tailor.profileImage.isNotEmpty)
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Image.network(
+                                          tailor.profileImage,
+                                          height: 80,
+                                          width: 80,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      )
                                     else
                                       Container(
                                         height: 80,
@@ -868,41 +911,67 @@ class _TailorsScreenState extends State<TailorsScreen> {
                               ElevatedButton(
                                 onPressed: () async {
                                   if (firstNameController.text.isEmpty ||
-                                      lastNameController.text.isEmpty ||
-                                      emailController.text.isEmpty ||
-                                      passwordController.text.isEmpty ||
-                                      mobileController.text.isEmpty) {
+                                      lastNameController.text.isEmpty) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(content: Text('Please fill all required profile fields')),
                                     );
                                     return;
                                   }
 
+                                  if (!isEditing) {
+                                    if (emailController.text.isEmpty ||
+                                        passwordController.text.isEmpty ||
+                                        mobileController.text.isEmpty) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text('Please fill email, password, and mobile')),
+                                      );
+                                      return;
+                                    }
+                                  }
+
                                   try {
-                                    await AdminService().createTailor(
-                                      firstName: firstNameController.text.trim(),
-                                      lastName: lastNameController.text.trim(),
-                                      email: emailController.text.trim(),
-                                      password: passwordController.text.trim(),
-                                      mobile: mobileController.text.trim(),
-                                      countryCode: countryCodeController.text.trim(),
-                                      experienceYears: int.tryParse(expController.text) ?? 1,
-                                      specialization: specController.text.trim(),
-                                      address: addressController.text.trim(),
-                                      city: cityController.text.trim(),
-                                      state: stateController.text.trim(),
-                                      pincode: pincodeController.text.trim(),
-                                      visitCharge: double.tryParse(visitChargeController.text) ?? 0.0,
-                                      stitchingCommissionPercent: double.tryParse(commissionController.text) ?? 1.0,
-                                      profileImageBytes: mainImageBytes,
-                                      profileImageFileName: mainImageFileName,
-                                    );
+                                    if (isEditing) {
+                                      await AdminService().updateTailor(
+                                        tailorId: tailor.id,
+                                        firstName: firstNameController.text.trim(),
+                                        lastName: lastNameController.text.trim(),
+                                        experienceYears: int.tryParse(expController.text) ?? 1,
+                                        specialization: specController.text.trim(),
+                                        address: addressController.text.trim(),
+                                        city: cityController.text.trim(),
+                                        state: stateController.text.trim(),
+                                        pincode: pincodeController.text.trim(),
+                                        visitCharge: double.tryParse(visitChargeController.text) ?? 0.0,
+                                        stitchingCommissionPercent: double.tryParse(commissionController.text) ?? 1.0,
+                                        profileImageBytes: mainImageBytes,
+                                        profileImageFileName: mainImageFileName,
+                                      );
+                                    } else {
+                                      await AdminService().createTailor(
+                                        firstName: firstNameController.text.trim(),
+                                        lastName: lastNameController.text.trim(),
+                                        email: emailController.text.trim(),
+                                        password: passwordController.text.trim(),
+                                        mobile: mobileController.text.trim(),
+                                        countryCode: countryCodeController.text.trim(),
+                                        experienceYears: int.tryParse(expController.text) ?? 1,
+                                        specialization: specController.text.trim(),
+                                        address: addressController.text.trim(),
+                                        city: cityController.text.trim(),
+                                        state: stateController.text.trim(),
+                                        pincode: pincodeController.text.trim(),
+                                        visitCharge: double.tryParse(visitChargeController.text) ?? 0.0,
+                                        stitchingCommissionPercent: double.tryParse(commissionController.text) ?? 1.0,
+                                        profileImageBytes: mainImageBytes,
+                                        profileImageFileName: mainImageFileName,
+                                      );
+                                    }
                                     _loadTailors();
                                     if (mounted) Navigator.pop(context);
                                   } catch (e) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                        content: Text('Failed to register tailor: $e'),
+                                        content: Text('Failed to save tailor: $e'),
                                         backgroundColor: Colors.redAccent,
                                       ),
                                     );
@@ -914,7 +983,7 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                   padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                 ),
-                                child: const Text('Add Tailor', style: TextStyle(fontWeight: FontWeight.bold)),
+                                child: Text(isEditing ? 'Save Changes' : 'Add Tailor', style: const TextStyle(fontWeight: FontWeight.bold)),
                               ),
                             ],
                           ),

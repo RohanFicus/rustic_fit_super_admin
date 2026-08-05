@@ -15,6 +15,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
   bool _isLoading = true;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  
+  String _selectedGender = 'ALL';
+  String _selectedStatus = 'ALL';
+  String _selectedSort = 'DEFAULT';
 
   @override
   void initState() {
@@ -61,15 +65,36 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final filteredCustomers = _customers.where((cust) {
+    var filteredCustomers = _customers.where((cust) {
       final fullName = cust.fullName.toLowerCase();
       final email = cust.email.toLowerCase();
       final phone = cust.mobile.toLowerCase();
-      return _searchQuery.isEmpty ||
+      
+      final matchesSearch = _searchQuery.isEmpty ||
           fullName.contains(_searchQuery) ||
           email.contains(_searchQuery) ||
           phone.contains(_searchQuery);
+          
+      final matchesGender = _selectedGender == 'ALL' ||
+          cust.gender.toUpperCase() == _selectedGender;
+          
+      final matchesStatus = _selectedStatus == 'ALL' ||
+          (cust.isActive == (_selectedStatus == 'ACTIVE'));
+          
+      return matchesSearch && matchesGender && matchesStatus;
     }).toList();
+
+    if (_selectedSort == 'SPEND_DESC') {
+      filteredCustomers.sort((a, b) {
+        final spendA = double.tryParse(a.totalSpend) ?? 0.0;
+        final spendB = double.tryParse(b.totalSpend) ?? 0.0;
+        return spendB.compareTo(spendA);
+      });
+    } else if (_selectedSort == 'ORDERS_DESC') {
+      filteredCustomers.sort((a, b) => b.totalOrders.compareTo(a.totalOrders));
+    } else if (_selectedSort == 'NAME_ASC') {
+      filteredCustomers.sort((a, b) => a.fullName.compareTo(b.fullName));
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,6 +156,68 @@ class _CustomersScreenState extends State<CustomersScreen> {
             ),
           ],
         ),
+        const SizedBox(height: 20),
+        
+        // Search & Filter Controls Bar
+        Wrap(
+          spacing: 15,
+          runSpacing: 15,
+          children: [
+            _buildFilterDropdown<String>(
+              label: 'Gender',
+              icon: Icons.people_outline_rounded,
+              value: _selectedGender,
+              items: const [
+                DropdownMenuItem(value: 'ALL', child: Text('All Genders')),
+                DropdownMenuItem(value: 'MALE', child: Text('Male')),
+                DropdownMenuItem(value: 'FEMALE', child: Text('Female')),
+                DropdownMenuItem(value: 'OTHER', child: Text('Other')),
+              ],
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() {
+                    _selectedGender = val;
+                  });
+                }
+              },
+            ),
+            _buildFilterDropdown<String>(
+              label: 'Status',
+              icon: Icons.toggle_on_outlined,
+              value: _selectedStatus,
+              items: const [
+                DropdownMenuItem(value: 'ALL', child: Text('All Status')),
+                DropdownMenuItem(value: 'ACTIVE', child: Text('Active Only')),
+                DropdownMenuItem(value: 'INACTIVE', child: Text('Inactive Only')),
+              ],
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() {
+                    _selectedStatus = val;
+                  });
+                }
+              },
+            ),
+            _buildFilterDropdown<String>(
+              label: 'Sort By',
+              icon: Icons.sort_rounded,
+              value: _selectedSort,
+              items: const [
+                DropdownMenuItem(value: 'DEFAULT', child: Text('Sort: Default')),
+                DropdownMenuItem(value: 'SPEND_DESC', child: Text('Sort: Total Spend')),
+                DropdownMenuItem(value: 'ORDERS_DESC', child: Text('Sort: Total Orders')),
+                DropdownMenuItem(value: 'NAME_ASC', child: Text('Sort: Name (A-Z)')),
+              ],
+              onChanged: (val) {
+                if (val != null) {
+                  setState(() {
+                    _selectedSort = val;
+                  });
+                }
+              },
+            ),
+          ],
+        ),
         const SizedBox(height: 30),
 
         // Customer Table
@@ -176,67 +263,173 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                 ),
                                 child: DataTable(
                                   headingRowHeight: 56,
-                                  dataRowHeight: 76,
+                                  dataRowMinHeight: 76,
+                                  dataRowMaxHeight: 76,
                                   horizontalMargin: 24,
-                                  columnSpacing: 24,
-                                  headingRowColor: WidgetStateProperty.all(
-                                    Colors.grey[50],
-                                  ),
                                   columns: const [
                                     DataColumn(
                                       label: Text(
-                                        'CUSTOMER',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
+                                        'Customer Info',
+                                        style: TextStyle(fontWeight: FontWeight.bold),
                                       ),
                                     ),
                                     DataColumn(
                                       label: Text(
-                                        'CONTACT INFO',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
+                                        'Email Address',
+                                        style: TextStyle(fontWeight: FontWeight.bold),
                                       ),
                                     ),
                                     DataColumn(
                                       label: Text(
-                                        'SPEND & ORDERS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
+                                        'Contact',
+                                        style: TextStyle(fontWeight: FontWeight.bold),
                                       ),
                                     ),
                                     DataColumn(
                                       label: Text(
-                                        'STATUS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
+                                        'Total Spend',
+                                        style: TextStyle(fontWeight: FontWeight.bold),
                                       ),
                                     ),
                                     DataColumn(
                                       label: Text(
-                                        'ACTIONS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
+                                        'Orders',
+                                        style: TextStyle(fontWeight: FontWeight.bold),
                                       ),
                                     ),
+                                    DataColumn(
+                                      label: Text(
+                                        'Status',
+                                        style: TextStyle(fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                                    DataColumn(label: Text('')),
                                   ],
-                                  rows: filteredCustomers
-                                      .map((cust) => _buildCustomerRow(cust))
-                                      .toList(),
+                                  rows: filteredCustomers.map((customer) {
+                                    final initials = customer.firstName.isNotEmpty
+                                        ? customer.firstName[0].toUpperCase()
+                                        : 'U';
+                                    return DataRow(
+                                      cells: [
+                                        DataCell(
+                                          Row(
+                                            children: [
+                                              CircleAvatar(
+                                                radius: 20,
+                                                backgroundColor: const Color(0xFFE3F2FD),
+                                                backgroundImage: customer.profileImage.isNotEmpty
+                                                    ? NetworkImage(customer.profileImage)
+                                                    : null,
+                                                child: customer.profileImage.isEmpty
+                                                    ? Text(
+                                                        initials,
+                                                        style: const TextStyle(
+                                                          color: Color(0xFF6A1B9A),
+                                                          fontWeight: FontWeight.bold,
+                                                        ),
+                                                      )
+                                                    : null,
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                mainAxisAlignment: MainAxisAlignment.center,
+                                                children: [
+                                                  Text(
+                                                    customer.fullName,
+                                                    style: const TextStyle(
+                                                      fontWeight: FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                  if (customer.gender.isNotEmpty)
+                                                    Text(
+                                                      customer.gender.toUpperCase(),
+                                                      style: TextStyle(
+                                                        color: Colors.grey[500],
+                                                        fontSize: 10,
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        DataCell(
+                                          Text(
+                                            customer.email.isNotEmpty ? customer.email : 'N/A',
+                                          ),
+                                        ),
+                                        DataCell(
+                                          Text(
+                                            customer.mobile.isNotEmpty
+                                                ? '${customer.countryCode} ${customer.mobile}'
+                                                : 'N/A',
+                                          ),
+                                        ),
+                                        DataCell(
+                                          Text(
+                                            '₹${customer.totalSpend}',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                        DataCell(
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.grey[100],
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              '${customer.totalOrders} Orders',
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        DataCell(
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: customer.isActive
+                                                  ? Colors.green.withOpacity(0.1)
+                                                  : Colors.red.withOpacity(0.1),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              customer.isActive ? 'ACTIVE' : 'INACTIVE',
+                                              style: TextStyle(
+                                                color: customer.isActive
+                                                    ? Colors.green
+                                                    : Colors.red,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        DataCell(
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.visibility_outlined,
+                                              color: Color(0xFF6A1B9A),
+                                              size: 20,
+                                            ),
+                                            onPressed: () => _showCustomerDetailsDialog(customer),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  }).toList(),
                                 ),
                               ),
                             );
@@ -249,129 +442,39 @@ class _CustomersScreenState extends State<CustomersScreen> {
     );
   }
 
-  DataRow _buildCustomerRow(Customer customer) {
-    final name = customer.fullName;
-    final email = customer.email.isNotEmpty ? customer.email : 'N/A';
-    final phone = customer.mobile.isNotEmpty
-        ? '${customer.countryCode} ${customer.mobile}'
-        : 'N/A';
-    final rawDate = customer.createdAt;
-    final joinedDate = rawDate.length >= 10 ? rawDate.substring(0, 10) : 'Recent';
-
-    final isEnabled = customer.isActive;
-
-    return DataRow(
-      cells: [
-        DataCell(
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: const Color(0xFFF3E5F5),
-                backgroundImage: customer.profileImage.isNotEmpty
-                    ? NetworkImage(customer.profileImage)
-                    : null,
-                child: customer.profileImage.isEmpty
-                    ? Text(
-                        name.isNotEmpty ? name[0].toUpperCase() : 'U',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF6A1B9A),
-                        ),
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                  Text(
-                    'Joined: $joinedDate',
-                    style: TextStyle(color: Colors.grey[500], fontSize: 11),
-                  ),
-                ],
-              ),
-            ],
+  Widget _buildFilterDropdown<T>({
+    required T value,
+    required List<DropdownMenuItem<T>> items,
+    required void Function(T?) onChanged,
+    required String label,
+    required IconData icon,
+  }) {
+    return Container(
+      width: 180,
+      child: DropdownButtonFormField<T>(
+        value: value,
+        items: items,
+        onChanged: onChanged,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(icon, size: 16, color: const Color(0xFF6A1B9A)),
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: Colors.grey[200]!),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: Colors.grey[200]!),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Color(0xFF6A1B9A), width: 1.5),
           ),
         ),
-        DataCell(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(email, style: const TextStyle(fontSize: 13)),
-              Text(
-                phone,
-                style: TextStyle(color: Colors.grey[600], fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        DataCell(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '₹${customer.totalSpend}',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-              ),
-              Text(
-                '${customer.totalOrders} Orders',
-                style: TextStyle(color: Colors.grey[600], fontSize: 11),
-              ),
-            ],
-          ),
-        ),
-        DataCell(
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: isEnabled ? Colors.green[50] : Colors.grey[100],
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              isEnabled ? 'ACTIVE' : 'DISABLED',
-              style: TextStyle(
-                color: isEnabled ? Colors.green[700] : Colors.grey[700],
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ),
-        DataCell(
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(
-                  Icons.visibility_outlined,
-                  size: 20,
-                  color: Colors.grey,
-                ),
-                onPressed: () => _showCustomerDetailsDialog(customer),
-                tooltip: 'View Profile',
-              ),
-              Transform.scale(
-                scale: 0.7,
-                child: Switch(
-                  value: isEnabled,
-                  onChanged: (val) => _toggleStatus(customer, val),
-                  activeColor: const Color(0xFF6A1B9A),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 

@@ -43,7 +43,32 @@ class _LocationsScreenState extends State<LocationsScreen> {
   }
 
   Future<void> _toggleEnabled(ServiceLocation location, bool val) async {
-    // Optional status update logic placeholder
+    try {
+      await AdminService().updateServiceLocation(
+        serviceLocationId: location.id,
+        stateName: location.stateName,
+        cityName: location.cityName,
+        pincode: location.pincode,
+        deliveryCharge: double.tryParse(location.deliveryCharge) ?? 0.0,
+        minimumOrderAmount: double.tryParse(location.minimumOrderAmount) ?? 0.0,
+        pickupAvailable: location.pickupAvailable,
+        homeVisitAvailable: location.homeVisitAvailable,
+        deliveryAvailable: location.deliveryAvailable,
+        estimatedDeliveryDays: location.estimatedDeliveryDays,
+        isActive: val,
+      );
+      _loadLocations();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update location status: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -180,12 +205,30 @@ class _LocationsScreenState extends State<LocationsScreen> {
                 onSelected: (val) {
                   if (val == 'edit') {
                     _showLocationDialog(location: location);
+                  } else if (val == 'delete') {
+                    _confirmDelete(location);
                   }
                 },
                 itemBuilder: (context) => [
                   const PopupMenuItem(
                     value: 'edit',
-                    child: Text('Edit Details'),
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_outlined, size: 16),
+                        SizedBox(width: 8),
+                        Text('Edit Details', style: TextStyle(fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_outline, size: 16, color: Colors.red),
+                        SizedBox(width: 8),
+                        Text('Delete Location', style: TextStyle(fontSize: 13, color: Colors.red)),
+                      ],
+                    ),
                   ),
                 ],
                 icon: const Icon(Icons.more_vert, color: Colors.grey),
@@ -526,7 +569,19 @@ class _LocationsScreenState extends State<LocationsScreen> {
                                             pincodeController.text.isNotEmpty) {
                                           try {
                                             if (isEditing) {
-                                              // Edit logic placeholder
+                                              await AdminService().updateServiceLocation(
+                                                serviceLocationId: location.id,
+                                                stateName: stateController.text.trim(),
+                                                cityName: cityController.text.trim(),
+                                                pincode: pincodeController.text.trim(),
+                                                deliveryCharge: double.tryParse(deliveryChargeController.text) ?? 0.0,
+                                                minimumOrderAmount: double.tryParse(minOrderController.text) ?? 0.0,
+                                                pickupAvailable: pickupAvailable,
+                                                homeVisitAvailable: homeVisitAvailable,
+                                                deliveryAvailable: deliveryAvailable,
+                                                estimatedDeliveryDays: int.tryParse(estDeliveryDaysController.text) ?? 2,
+                                                isActive: isActive,
+                                              );
                                             } else {
                                               await AdminService().createServiceLocation(
                                                 stateName: stateController.text.trim(),
@@ -642,6 +697,50 @@ class _LocationsScreenState extends State<LocationsScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  void _confirmDelete(ServiceLocation location) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Location?'),
+        content: Text(
+          'Are you sure you want to delete "${location.cityName}, ${location.stateName}"? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              try {
+                await AdminService().deleteServiceLocation(location.id);
+                _loadLocations();
+                if (mounted) {
+                  Navigator.pop(context);
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to delete location: $e'),
+                      backgroundColor: Colors.redAccent,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
     );
   }
 }

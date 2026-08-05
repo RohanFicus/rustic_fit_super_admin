@@ -49,7 +49,25 @@ class _SubCategoriesScreenState extends State<SubCategoriesScreen> {
   }
 
   Future<void> _toggleEnabled(SubCategory subCategory, bool value) async {
-    // Optional placeholder logic
+    try {
+      await AdminService().updateSubCategory(
+        subCategoryId: subCategory.id,
+        categoryId: subCategory.categoryId,
+        subCategoryName: subCategory.subCategoryName,
+        isActive: value,
+      );
+      _loadData();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to update status: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -509,7 +527,13 @@ class _SubCategoriesScreenState extends State<SubCategoriesScreen> {
 
                         try {
                           if (isEditing) {
-                            // Update sub-category logic if needed
+                            await AdminService().updateSubCategory(
+                              subCategoryId: subCategory.id,
+                              categoryId: selectedCategoryId!,
+                              subCategoryName: nameController.text.trim(),
+                              imageBytes: selectedImageBytes,
+                              fileName: selectedImageName,
+                            );
                           } else {
                             if (selectedImageBytes == null) {
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -585,7 +609,8 @@ class _SubCategoriesScreenState extends State<SubCategoriesScreen> {
           ElevatedButton(
             onPressed: () async {
               try {
-                // Delete logic placeholder
+                await AdminService().deleteSubCategory(subCategory.id);
+                _loadData();
                 if (mounted) {
                   Navigator.pop(context);
                 }

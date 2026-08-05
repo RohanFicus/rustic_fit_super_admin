@@ -159,3 +159,66 @@ class CustomerAddress {
     return parts.join(', ');
   }
 }
+
+class CustomerResponse {
+  final bool status;
+  final String message;
+  final Customer? data;
+
+  CustomerResponse({
+    required this.status,
+    required this.message,
+    this.data,
+  });
+
+  factory CustomerResponse.fromJson(Map<String, dynamic> json) {
+    return CustomerResponse(
+      status: json['status'] ?? false,
+      message: json['message'] ?? '',
+      data: json['data'] != null ? Customer.fromJson(json['data']) : null,
+    );
+  }
+}
+
+class CustomerAddressesResponse {
+  final bool status;
+  final String message;
+  final List<CustomerAddress> data;
+
+  CustomerAddressesResponse({
+    required this.status,
+    required this.message,
+    required this.data,
+  });
+
+  factory CustomerAddressesResponse.fromJson(Map<String, dynamic> json) {
+    return CustomerAddressesResponse(
+      status: json['status'] ?? false,
+      message: json['message'] ?? '',
+      data: (json['data'] as List?)
+              ?.map((e) => CustomerAddress.fromJson(e))
+              .toList() ??
+          [],
+    );
+  }
+}
+
+class CustomerAddressResponse {
+  final bool status;
+  final String message;
+  final CustomerAddress? data;
+
+  CustomerAddressResponse({
+    required this.status,
+    required this.message,
+    this.data,
+  });
+
+  factory CustomerAddressResponse.fromJson(Map<String, dynamic> json) {
+    return CustomerAddressResponse(
+      status: json['status'] ?? false,
+      message: json['message'] ?? '',
+      data: json['data'] != null ? CustomerAddress.fromJson(json['data']) : null,
+    );
+  }
+}
