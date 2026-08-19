@@ -9,11 +9,12 @@ import 'package:ruscfit_super_admin/models/service_location_model.dart';
 import 'package:ruscfit_super_admin/models/product_model.dart';
 import 'package:ruscfit_super_admin/models/customer_model.dart';
 import 'package:ruscfit_super_admin/models/tailor_model.dart';
+import 'package:ruscfit_super_admin/models/order_model.dart';
 import 'package:ruscfit_super_admin/services/storage_service.dart';
+import 'package:ruscfit_super_admin/services/config.dart';
 
 class AdminService {
-  static const String baseUrl =
-      'https://gwen-postmycotic-overtrustfully.ngrok-free.dev/api/v1';
+  final String baseUrl = ApiConfig.baseUrl;
 
   Future<Map<String, String>> _getHeaders({bool isMultipart = false}) async {
     final token = await StorageService().getToken();
@@ -893,4 +894,40 @@ class AdminService {
       throw Exception(errorData['message'] ?? 'Failed to update tailor');
     }
   }
+
+  // ==========================================
+  // ORDERS
+  // ==========================================
+
+  Future<List<OrderData>> getOrders() async {
+    final url = Uri.parse('$baseUrl/admin/order');
+    final response = await http.get(url, headers: await _getHeaders());
+
+    if (response.statusCode == 200) {
+      final jsonResponse = jsonDecode(response.body);
+      final ordersResponse = OrdersResponse.fromJson(jsonResponse);
+      return ordersResponse.data;
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to fetch orders');
+    }
+  }
+
+  Future<OrderData> updateOrder(String orderId, Map<String, dynamic> body) async {
+    final url = Uri.parse('$baseUrl/admin/order/$orderId');
+    final response = await http.put(
+      url,
+      headers: await _getHeaders(),
+      body: jsonEncode(body),
+    );
+
+    if (response.statusCode == 200) {
+      final jsonResponse = jsonDecode(response.body);
+      return OrderData.fromJson(jsonResponse['data']);
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(errorData['message'] ?? 'Failed to update order');
+    }
+  }
 }
+

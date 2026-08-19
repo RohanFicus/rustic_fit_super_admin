@@ -1,10 +1,11 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+import 'package:ruscfit_super_admin/services/config.dart';
 import 'package:ruscfit_super_admin/services/storage_service.dart';
 
 class AuthService {
-  static const String baseUrl =
-      'https://gwen-postmycotic-overtrustfully.ngrok-free.dev/api/v1';
+  final String baseUrl = ApiConfig.baseUrl;
 
   Future<Map<String, dynamic>> login(String email, String password) async {
     final url = Uri.parse('$baseUrl/auth/login');
