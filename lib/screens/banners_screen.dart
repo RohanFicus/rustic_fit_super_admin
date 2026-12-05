@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/supabase_service.dart';
+import '../widgets/app_network_image.dart';
 
 class BannersScreen extends StatefulWidget {
   const BannersScreen({super.key});
@@ -308,18 +309,16 @@ class _BannersScreenState extends State<BannersScreen> {
                       child: Stack(
                         children: [
                           Positioned.fill(
-                            child: Image.network(
-                              bannerUrl,
+                            child: AppNetworkImage(
+                              imageUrl: bannerUrl,
                               fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return const Center(
-                                  child: Icon(
-                                    Icons.broken_image_rounded,
-                                    size: 40,
-                                    color: Colors.grey,
-                                  ),
-                                );
-                              },
+                              errorWidget: const Center(
+                                child: Icon(
+                                  Icons.broken_image_rounded,
+                                  size: 40,
+                                  color: Colors.grey,
+                                ),
+                              ),
                             ),
                           ),
                           Positioned(

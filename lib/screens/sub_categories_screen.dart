@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models/category_model.dart';
 import '../models/sub_category_model.dart';
 import '../services/admin_service.dart';
+import '../widgets/app_network_image.dart';
 
 class SubCategoriesScreen extends StatefulWidget {
   const SubCategoriesScreen({super.key});
@@ -183,12 +184,12 @@ class _SubCategoriesScreenState extends State<SubCategoriesScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: subCategory.subCategoryImage.isNotEmpty
-                        ? Image.network(
-                            subCategory.subCategoryImage,
+                        ? AppNetworkImage(
+                            imageUrl: subCategory.subCategoryImage,
                             width: 26,
                             height: 26,
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Icon(
+                            errorWidget: Icon(
                               icon,
                               color: color,
                               size: isMobile ? 22 : 26,
@@ -444,8 +445,8 @@ class _SubCategoriesScreenState extends State<SubCategoriesScreen> {
                                     subCategory.subCategoryImage.isNotEmpty)
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(10),
-                                    child: Image.network(
-                                      subCategory.subCategoryImage,
+                                    child: AppNetworkImage(
+                                      imageUrl: subCategory.subCategoryImage,
                                       height: 100,
                                       width: 100,
                                       fit: BoxFit.cover,

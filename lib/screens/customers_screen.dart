@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/customer_model.dart';
 import '../services/admin_service.dart';
+import '../widgets/app_network_image.dart';
 
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
@@ -318,7 +319,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                                                 radius: 20,
                                                 backgroundColor: const Color(0xFFE3F2FD),
                                                 backgroundImage: customer.profileImage.isNotEmpty
-                                                    ? NetworkImage(customer.profileImage)
+                                                    ? appNetworkImageProvider(customer.profileImage)
                                                     : null,
                                                 child: customer.profileImage.isEmpty
                                                     ? Text(
@@ -535,7 +536,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                             radius: 46,
                             backgroundColor: const Color(0xFFE3F2FD),
                             backgroundImage: customer.profileImage.isNotEmpty
-                                ? NetworkImage(customer.profileImage)
+                                ? appNetworkImageProvider(customer.profileImage)
                                 : null,
                             child: customer.profileImage.isEmpty
                                 ? Text(

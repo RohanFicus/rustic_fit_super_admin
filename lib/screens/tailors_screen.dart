@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../models/tailor_model.dart';
 import '../services/admin_service.dart';
+import '../widgets/app_network_image.dart';
 
 class TailorsScreen extends StatefulWidget {
   const TailorsScreen({super.key});
@@ -342,7 +343,7 @@ class _TailorsScreenState extends State<TailorsScreen> {
                 radius: 20,
                 backgroundColor: const Color(0xFFF3E5F5),
                 backgroundImage: tailor.profileImage.isNotEmpty
-                    ? NetworkImage(tailor.profileImage)
+                    ? appNetworkImageProvider(tailor.profileImage)
                     : null,
                 child: tailor.profileImage.isEmpty
                     ? Text(
@@ -529,7 +530,7 @@ class _TailorsScreenState extends State<TailorsScreen> {
                             radius: 46,
                             backgroundColor: const Color(0xFFF3E5F5),
                             backgroundImage: tailor.profileImage.isNotEmpty
-                                ? NetworkImage(tailor.profileImage)
+                                ? appNetworkImageProvider(tailor.profileImage)
                                 : null,
                             child: tailor.profileImage.isEmpty
                                 ? Text(
@@ -855,8 +856,8 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                     else if (isEditing && tailor.profileImage.isNotEmpty)
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(10),
-                                        child: Image.network(
-                                          tailor.profileImage,
+                                        child: AppNetworkImage(
+                                          imageUrl: tailor.profileImage,
                                           height: 80,
                                           width: 80,
                                           fit: BoxFit.cover,

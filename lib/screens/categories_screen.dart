@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../models/category_model.dart';
 import '../services/admin_service.dart';
+import '../widgets/app_network_image.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
@@ -183,11 +184,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: category.categoryImage.isNotEmpty
-                        ? Image.network(
-                            category.categoryImage,
+                        ? AppNetworkImage(
+                            imageUrl: category.categoryImage,
                             width: 26,
                             height: 26,
-                            errorBuilder: (context, error, stackTrace) => Icon(
+                            errorWidget: Icon(
                               icon,
                               color: color,
                               size: isMobile ? 22 : 26,
@@ -409,8 +410,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                                     category.categoryImage.isNotEmpty)
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(10),
-                                    child: Image.network(
-                                      category.categoryImage,
+                                    child: AppNetworkImage(
+                                      imageUrl: category.categoryImage,
                                       height: 100,
                                       width: 100,
                                       fit: BoxFit.cover,

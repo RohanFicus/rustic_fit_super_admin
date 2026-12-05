@@ -9,6 +9,7 @@ import '../models/size_model.dart';
 import '../models/measurement_model.dart';
 import '../models/product_model.dart';
 import '../services/admin_service.dart';
+import '../widgets/app_network_image.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -224,12 +225,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     height: double.infinity,
                     color: Colors.grey[100],
                     child: product.productImage.isNotEmpty
-                        ? Image.network(
-                            product.productImage,
+                        ? AppNetworkImage(
+                            imageUrl: product.productImage,
                             fit: BoxFit.cover,
-                            errorBuilder: (ctx, err, stack) => const Center(
-                              child: Icon(Icons.image_not_supported_outlined, color: Colors.grey),
-                            ),
                           )
                         : const Center(
                             child: Icon(Icons.image_outlined, color: Colors.grey),
@@ -727,8 +725,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                           else if (isEditing && product.productImage.isNotEmpty)
                                             ClipRRect(
                                               borderRadius: BorderRadius.circular(10),
-                                              child: Image.network(
-                                                product.productImage,
+                                              child: AppNetworkImage(
+                                                imageUrl: product.productImage,
                                                 height: 120,
                                                 width: 120,
                                                 fit: BoxFit.cover,

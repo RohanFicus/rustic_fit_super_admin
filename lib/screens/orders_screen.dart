@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ruscfit_super_admin/models/order_model.dart';
 import 'package:ruscfit_super_admin/models/tailor_model.dart';
 import 'package:ruscfit_super_admin/services/admin_service.dart';
+import 'package:ruscfit_super_admin/widgets/app_network_image.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -120,7 +121,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 child: ListTile(
                                   leading: tailor.profileImage.isNotEmpty
                                       ? CircleAvatar(
-                                          backgroundImage: NetworkImage(tailor.profileImage),
+                                          backgroundImage: appNetworkImageProvider(tailor.profileImage),
                                         )
                                       : const CircleAvatar(
                                           backgroundColor: Color(0xFFF3E5F5),
@@ -409,7 +410,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(8),
                                     image: DecorationImage(
-                                      image: NetworkImage(order.product!.productImage),
+                                      image: appNetworkImageProvider(order.product!.productImage),
                                       fit: BoxFit.cover,
                                     ),
                                   ),
