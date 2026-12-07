@@ -10,6 +10,8 @@ import 'package:ruscfit_super_admin/models/product_model.dart';
 import 'package:ruscfit_super_admin/models/customer_model.dart';
 import 'package:ruscfit_super_admin/models/tailor_model.dart';
 import 'package:ruscfit_super_admin/models/order_model.dart';
+import 'package:ruscfit_super_admin/models/dashboard_model.dart';
+import 'package:ruscfit_super_admin/models/payment_attempt_model.dart';
 import 'package:ruscfit_super_admin/services/storage_service.dart';
 import 'package:ruscfit_super_admin/services/config.dart';
 
@@ -517,8 +519,28 @@ class AdminService {
   // PRODUCTS
   // ==========================================
 
-  Future<List<Product>> getProducts() async {
-    final url = Uri.parse('$baseUrl/admin/products');
+  static Uri buildProductsUri(
+    String baseUrl, {
+    bool? banner,
+    bool? featured,
+  }) {
+    final queryParams = <String, String>{};
+    if (banner != null) queryParams['banner'] = banner.toString();
+    if (featured != null) queryParams['featured'] = featured.toString();
+
+    final baseUri = Uri.parse('$baseUrl/admin/product');
+    return queryParams.isEmpty
+        ? baseUri
+        : baseUri.replace(
+            queryParameters: {
+              ...baseUri.queryParameters,
+              ...queryParams,
+            },
+          );
+  }
+
+  Future<List<Product>> getProducts({bool? banner, bool? featured}) async {
+    final url = buildProductsUri(baseUrl, banner: banner, featured: featured);
 
     final response = await http.get(url, headers: await _getHeaders());
 
@@ -530,6 +552,68 @@ class AdminService {
       final errorData = jsonDecode(response.body);
       throw Exception(errorData['message'] ?? 'Failed to fetch products');
     }
+  }
+
+  Future<List<Product>> getBannerProducts() => getProducts(banner: true);
+
+  static Uri buildProductBannerImageUri(String baseUrl, String productId) {
+    return Uri.parse('$baseUrl/admin/product/$productId/banner/image');
+  }
+
+  /// Builds optional banner metadata form-data fields (`bannerTitle`,
+  /// `bannerSubtitle`, `bannerDisplayOrder`).
+  static Map<String, String> buildBannerMetadataFields({
+    int? bannerDisplayOrder,
+    String? bannerTitle,
+    String? bannerSubtitle,
+  }) {
+    final fields = <String, String>{};
+    if (bannerDisplayOrder != null) {
+      fields['bannerDisplayOrder'] = bannerDisplayOrder.toString();
+    }
+    final trimmedTitle = bannerTitle?.trim();
+    if (trimmedTitle != null && trimmedTitle.isNotEmpty) {
+      fields['bannerTitle'] = trimmedTitle;
+    }
+    final trimmedSubtitle = bannerSubtitle?.trim();
+    if (trimmedSubtitle != null && trimmedSubtitle.isNotEmpty) {
+      fields['bannerSubtitle'] = trimmedSubtitle;
+    }
+    return fields;
+  }
+
+  /// Builds multipart form-data fields for product featured & banner settings.
+  static Map<String, String> buildProductPromotionFields({
+    bool? isFeatured,
+    bool? isBanner,
+    int? featuredDisplayOrder,
+    int? bannerDisplayOrder,
+    String? bannerImageUrl,
+    String? bannerTitle,
+    String? bannerSubtitle,
+  }) {
+    final fields = <String, String>{};
+    if (isFeatured != null) {
+      fields['isFeatured'] = isFeatured.toString();
+    }
+    if (featuredDisplayOrder != null) {
+      fields['featuredDisplayOrder'] = featuredDisplayOrder.toString();
+    }
+    if (isBanner != null) {
+      fields['isBanner'] = isBanner.toString();
+    }
+    fields.addAll(
+      buildBannerMetadataFields(
+        bannerDisplayOrder: bannerDisplayOrder,
+        bannerTitle: bannerTitle,
+        bannerSubtitle: bannerSubtitle,
+      ),
+    );
+    final trimmedImageUrl = bannerImageUrl?.trim();
+    if (trimmedImageUrl != null && trimmedImageUrl.isNotEmpty) {
+      fields['bannerImageUrl'] = trimmedImageUrl;
+    }
+    return fields;
   }
 
   Future<Product> createProduct({
@@ -548,6 +632,13 @@ class AdminService {
     required String productImageFileName,
     required List<List<int>> galleryImagesBytes,
     required List<String> galleryImagesFileNames,
+    bool? isFeatured,
+    bool? isBanner,
+    int? featuredDisplayOrder,
+    int? bannerDisplayOrder,
+    String? bannerImageUrl,
+    String? bannerTitle,
+    String? bannerSubtitle,
   }) async {
     final url = Uri.parse('$baseUrl/admin/products');
     final request = http.MultipartRequest('POST', url);
@@ -564,6 +655,17 @@ class AdminService {
     request.fields['estimatedDeliveryDays'] = estimatedDeliveryDays.toString();
     request.fields['productSizes'] = productSizesJson;
     request.fields['productMeasurements'] = productMeasurementsJson;
+    request.fields.addAll(
+      buildProductPromotionFields(
+        isFeatured: isFeatured,
+        isBanner: isBanner,
+        featuredDisplayOrder: featuredDisplayOrder,
+        bannerDisplayOrder: bannerDisplayOrder,
+        bannerImageUrl: bannerImageUrl,
+        bannerTitle: bannerTitle,
+        bannerSubtitle: bannerSubtitle,
+      ),
+    );
 
     request.files.add(
       http.MultipartFile.fromBytes(
@@ -613,6 +715,13 @@ class AdminService {
     List<List<int>>? galleryImagesBytes,
     List<String>? galleryImagesFileNames,
     bool? isActive,
+    bool? isFeatured,
+    bool? isBanner,
+    int? featuredDisplayOrder,
+    int? bannerDisplayOrder,
+    String? bannerImageUrl,
+    String? bannerTitle,
+    String? bannerSubtitle,
   }) async {
     final url = Uri.parse('$baseUrl/admin/products/$productId');
     final request = http.MultipartRequest('PUT', url);
@@ -632,6 +741,17 @@ class AdminService {
     if (isActive != null) {
       request.fields['isActive'] = isActive.toString();
     }
+    request.fields.addAll(
+      buildProductPromotionFields(
+        isFeatured: isFeatured,
+        isBanner: isBanner,
+        featuredDisplayOrder: featuredDisplayOrder,
+        bannerDisplayOrder: bannerDisplayOrder,
+        bannerImageUrl: bannerImageUrl,
+        bannerTitle: bannerTitle,
+        bannerSubtitle: bannerSubtitle,
+      ),
+    );
 
     if (productImageBytes != null && productImageFileName != null) {
       request.files.add(
@@ -664,6 +784,54 @@ class AdminService {
     } else {
       final errorData = jsonDecode(response.body);
       throw Exception(errorData['message'] ?? 'Failed to update product');
+    }
+  }
+
+  Future<Product?> updateProductBannerImage({
+    required String productId,
+    required List<int> bannerImageBytes,
+    required String bannerImageFileName,
+    int? bannerDisplayOrder,
+    String? bannerTitle,
+    String? bannerSubtitle,
+  }) async {
+    final url = buildProductBannerImageUri(baseUrl, productId);
+    final request = http.MultipartRequest('PUT', url);
+
+    request.headers.addAll(await _getHeaders(isMultipart: true));
+    request.fields.addAll(
+      buildBannerMetadataFields(
+        bannerDisplayOrder: bannerDisplayOrder,
+        bannerTitle: bannerTitle,
+        bannerSubtitle: bannerSubtitle,
+      ),
+    );
+    request.files.add(
+      http.MultipartFile.fromBytes(
+        'bannerImage',
+        bannerImageBytes,
+        filename: bannerImageFileName,
+      ),
+    );
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final jsonResponse = jsonDecode(response.body);
+      final rawData = jsonResponse['data'];
+      if (rawData is Map<String, dynamic>) {
+        return Product.fromJson(rawData);
+      }
+      if (rawData is Map) {
+        return Product.fromJson(Map<String, dynamic>.from(rawData));
+      }
+      return null;
+    } else {
+      final errorData = jsonDecode(response.body);
+      throw Exception(
+        errorData['message'] ?? 'Failed to update product banner image',
+      );
     }
   }
 
@@ -927,6 +1095,51 @@ class AdminService {
     } else {
       final errorData = jsonDecode(response.body);
       throw Exception(errorData['message'] ?? 'Failed to update order');
+    }
+  }
+
+  // ==========================================
+  // DASHBOARD
+  // ==========================================
+
+  Future<DashboardData> getDashboard() async {
+    final url = Uri.parse('$baseUrl/admin/dashboard');
+    final response = await http.get(url, headers: await _getHeaders());
+
+    final jsonResponse = jsonDecode(response.body);
+    if (response.statusCode == 200) {
+      final dashboardResponse = DashboardResponse.fromJson(jsonResponse);
+      if (dashboardResponse.data != null) {
+        return dashboardResponse.data!;
+      }
+      throw Exception(
+        dashboardResponse.message.isNotEmpty
+            ? dashboardResponse.message
+            : 'Dashboard response contained no data',
+      );
+    } else {
+      throw Exception(
+        jsonResponse['message'] ?? 'Failed to fetch dashboard data',
+      );
+    }
+  }
+
+  // ==========================================
+  // TRANSACTIONS / PAYMENT ATTEMPTS
+  // ==========================================
+
+  Future<List<PaymentAttempt>> getPaymentAttempts() async {
+    final url = Uri.parse('$baseUrl/admin/payment/attempts');
+    final response = await http.get(url, headers: await _getHeaders());
+
+    final jsonResponse = jsonDecode(response.body);
+    if (response.statusCode == 200) {
+      final attemptsResponse = PaymentAttemptsResponse.fromJson(jsonResponse);
+      return attemptsResponse.data;
+    } else {
+      throw Exception(
+        jsonResponse['message'] ?? 'Failed to fetch payment attempts',
+      );
     }
   }
 }

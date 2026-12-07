@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:ruscfit_super_admin/services/storage_service.dart';
+import 'package:ruscfit_super_admin/theme/app_theme.dart';
 
 import 'login_screen.dart';
 import 'screens/banners_screen.dart';
 import 'screens/categories_screen.dart';
-import 'screens/sub_categories_screen.dart';
-import 'screens/sizes_screen.dart';
 import 'screens/customers_screen.dart';
 import 'screens/dashboard_overview_screen.dart';
 import 'screens/delivery_partners_screen.dart';
@@ -13,6 +12,8 @@ import 'screens/locations_screen.dart';
 import 'screens/measurements_screen.dart';
 import 'screens/orders_screen.dart';
 import 'screens/products_screen.dart';
+import 'screens/sizes_screen.dart';
+import 'screens/sub_categories_screen.dart';
 import 'screens/tailors_screen.dart';
 import 'screens/transactions_screen.dart';
 
@@ -28,13 +29,16 @@ class _DashboardScreenState extends State<DashboardScreen>
   String _selectedMenu = 'Dashboard';
   late AnimationController _contentAnimationController;
 
-  final List<Map<String, dynamic>> _menuItems = [
+  static const List<Map<String, dynamic>> _primaryMenuItems = [
     {'title': 'Dashboard', 'icon': Icons.dashboard_rounded},
     {'title': 'Orders', 'icon': Icons.shopping_bag_rounded},
     {'title': 'Tailors', 'icon': Icons.content_cut_rounded},
     {'title': 'Delivery Partners', 'icon': Icons.local_shipping_rounded},
     {'title': 'Customers', 'icon': Icons.group_rounded},
     {'title': 'Transactions', 'icon': Icons.account_balance_wallet_rounded},
+  ];
+
+  static const List<Map<String, dynamic>> _catalogMenuItems = [
     {'title': 'Categories', 'icon': Icons.category_rounded},
     {'title': 'Sub Categories', 'icon': Icons.subdirectory_arrow_right_rounded},
     {'title': 'Products', 'icon': Icons.inventory_2_rounded},
@@ -49,7 +53,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     super.initState();
     _contentAnimationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 500),
+      duration: const Duration(milliseconds: 350),
     );
     _contentAnimationController.forward();
   }
@@ -69,114 +73,120 @@ class _DashboardScreenState extends State<DashboardScreen>
     _contentAnimationController.forward();
   }
 
-  Widget _buildSidebar(Color themeColor, Color sidebarColor) {
+  Widget _buildSidebar({required bool isDrawer}) {
     return Container(
-      width: 280,
-      color: sidebarColor,
+      width: 236,
+      margin: isDrawer
+          ? EdgeInsets.zero
+          : const EdgeInsets.fromLTRB(14, 14, 0, 14),
+      decoration: isDrawer
+          ? const BoxDecoration(color: AppTheme.surface)
+          : AppTheme.cardDecoration(),
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-            child: Column(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Row(
               children: [
                 Hero(
                   tag: 'logo',
-                  child: Image.asset(
-                    'assets/images/logo.png',
-                    height: 60,
-                    errorBuilder: (context, error, stackTrace) => Icon(
-                      Icons.admin_panel_settings,
-                      color: themeColor,
-                      size: 50,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      height: 30,
+                      width: 30,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) =>
+                          AppTheme.darkIconBox(
+                            Icons.admin_panel_settings,
+                            size: 30,
+                            iconSize: 16,
+                          ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 15),
-                const Text(
-                  'RUSCFIT ADMIN',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.2,
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Ruscfit Admin',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppTheme.textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          const Divider(color: Colors.white10, height: 1),
-          const SizedBox(height: 10),
+          const Divider(color: AppTheme.divider, height: 1),
+          const SizedBox(height: 8),
           Expanded(
-            child: ListView.builder(
-              itemCount: _menuItems.length,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemBuilder: (context, index) {
-                final item = _menuItems[index];
-                final isSelected = _selectedMenu == item['title'];
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  margin: const EdgeInsets.symmetric(vertical: 4),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: isSelected ? themeColor : Colors.transparent,
-                  ),
-                  child: ListTile(
-                    onTap: () {
-                      _onMenuSelected(item['title'] as String);
-                      if (MediaQuery.of(context).size.width < 1100) {
-                        Navigator.pop(context);
-                      }
-                    },
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    leading: Icon(
-                      item['icon'],
-                      color: isSelected ? Colors.white : Colors.white60,
-                      size: 22,
-                    ),
-                    title: Text(
-                      item['title'],
-                      style: TextStyle(
-                        color: isSelected ? Colors.white : Colors.white70,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        fontSize: 15,
-                      ),
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              children: [
+                ..._primaryMenuItems.map(
+                  (item) => _buildSidebarItem(item, isDrawer: isDrawer),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 14, 12, 6),
+                  child: Text(
+                    'CATALOG & SETUP',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textSecondary,
+                      letterSpacing: 0.8,
                     ),
                   ),
-                );
-              },
+                ),
+                ..._catalogMenuItems.map(
+                  (item) => _buildSidebarItem(item, isDrawer: isDrawer),
+                ),
+              ],
             ),
           ),
-          const Divider(color: Colors.white10, height: 1),
+          const Divider(color: AppTheme.divider, height: 1),
           Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: ListTile(
-              onTap: () async {
-                await StorageService().clearAll();
-                if (mounted) {
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(
-                      builder: (context) => const LoginScreen(),
-                    ),
-                  );
-                }
-              },
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              leading: const Icon(
-                Icons.logout_rounded,
-                color: Colors.redAccent,
-                size: 22,
-              ),
-              title: const Text(
-                'Logout',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontWeight: FontWeight.w500,
+            padding: const EdgeInsets.all(10.0),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+                onTap: () async {
+                  await StorageService().clearAll();
+                  if (mounted) {
+                    Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(
+                        builder: (context) => const LoginScreen(),
+                      ),
+                    );
+                  }
+                },
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.logout_rounded,
+                        color: AppTheme.danger,
+                        size: 18,
+                      ),
+                      SizedBox(width: 10),
+                      Text(
+                        'Logout',
+                        style: TextStyle(
+                          color: AppTheme.textPrimary,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -186,70 +196,167 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
+  Widget _buildSidebarItem(
+    Map<String, dynamic> item, {
+    required bool isDrawer,
+  }) {
+    final title = item['title'] as String;
+    final icon = item['icon'] as IconData;
+    final isSelected = _selectedMenu == title;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+        gradient: isSelected
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  AppTheme.primaryGradientStart,
+                  AppTheme.primaryGradientEnd,
+                ],
+              )
+            : null,
+        boxShadow: isSelected
+            ? [
+                BoxShadow(
+                  color: AppTheme.primary.withValues(alpha: 0.16),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+          onTap: () {
+            _onMenuSelected(title);
+            if (isDrawer && MediaQuery.of(context).size.width < 1100) {
+              Navigator.pop(context);
+            }
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  color: isSelected ? Colors.white : AppTheme.textSecondary,
+                  size: 18,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : const Color(0xFF404040),
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBreadcrumbBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.pagePaddingDesktop,
+        16,
+        AppTheme.pagePaddingDesktop,
+        0,
+      ),
+      child: Row(
+        children: [
+          const Text(
+            'Pages',
+            style: TextStyle(
+              fontSize: 12,
+              color: AppTheme.textSecondary,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 6),
+            child: Text(
+              '/',
+              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+            ),
+          ),
+          Text(
+            _selectedMenu,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppTheme.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    const themeColor = Color(0xFF6A1B9A);
-    const sidebarColor = Color(0xFF2D2D2D);
     final isMobile = MediaQuery.of(context).size.width < 1100;
 
     return Scaffold(
+      backgroundColor: AppTheme.scaffoldBg,
       appBar: isMobile
           ? AppBar(
-              title: Text(
-                _selectedMenu,
-                style: const TextStyle(
-                  color: Colors.black87,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              backgroundColor: Colors.white,
-              elevation: 0,
-              iconTheme: const IconThemeData(color: themeColor),
-              actions: [
-                const CircleAvatar(
-                  radius: 16,
-                  backgroundColor: Color(0xFFF3E5F5),
-                  child: Icon(
-                    Icons.person_rounded,
-                    color: themeColor,
-                    size: 18,
+              title: Row(
+                children: [
+                  const Text(
+                    'Pages / ',
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w400,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 16),
-              ],
-            )
-          : null,
-      drawer: isMobile
-          ? Drawer(child: _buildSidebar(themeColor, sidebarColor))
-          : null,
-      body: Row(
-        children: [
-          // Sidebar for Desktop
-          if (!isMobile)
-            Container(
-              decoration: BoxDecoration(
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.3),
-                    blurRadius: 10,
-                    offset: const Offset(5, 0),
+                  Text(
+                    _selectedMenu,
+                    style: const TextStyle(
+                      color: AppTheme.textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
-              child: _buildSidebar(themeColor, sidebarColor),
-            ),
-          // Main Content Area
+              bottom: const PreferredSize(
+                preferredSize: Size.fromHeight(1),
+                child: Divider(height: 1, color: AppTheme.border),
+              ),
+            )
+          : null,
+      drawer: isMobile ? Drawer(child: _buildSidebar(isDrawer: true)) : null,
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!isMobile) _buildSidebar(isDrawer: false),
           Expanded(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Content with Animation
+                if (!isMobile) _buildBreadcrumbBar(),
                 Expanded(
                   child: FadeTransition(
                     opacity: _contentAnimationController,
                     child: SlideTransition(
                       position:
                           Tween<Offset>(
-                            begin: const Offset(0, 0.02),
+                            begin: const Offset(0, 0.015),
                             end: Offset.zero,
                           ).animate(
                             CurvedAnimation(
@@ -258,7 +365,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                             ),
                           ),
                       child: SingleChildScrollView(
-                        padding: EdgeInsets.all(isMobile ? 16.0 : 30.0),
+                        padding: EdgeInsets.all(
+                          isMobile
+                              ? AppTheme.pagePaddingMobile
+                              : AppTheme.pagePaddingDesktop,
+                        ),
                         child: _buildCurrentScreen(),
                       ),
                     ),
@@ -301,62 +412,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       case 'Banners':
         return const BannersScreen();
       default:
-        return _buildPlaceholderContent();
+        return DashboardOverviewScreen(onMenuSelected: _onMenuSelected);
     }
-  }
-
-  Widget _buildPlaceholderContent() {
-    const themeColor = Color(0xFF6A1B9A);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Welcome back, Admin',
-          style: TextStyle(
-            fontSize: 16,
-            color: Colors.grey[600],
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(height: 30),
-        Container(
-          height: 400,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.grey[200]!),
-          ),
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  _menuItems.firstWhere(
-                    (e) => e['title'] == _selectedMenu,
-                  )['icon'],
-                  size: 100,
-                  color: themeColor.withOpacity(0.1),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  '$_selectedMenu Overview',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'You are currently viewing the $_selectedMenu section.',
-                  style: TextStyle(color: Colors.grey[600]),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
   }
 }
