@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/customer_model.dart';
 import '../services/admin_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/admin_table_view.dart';
 import '../widgets/app_network_image.dart';
 
 class CustomersScreen extends StatefulWidget {
@@ -26,6 +27,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
   String _selectedGender = 'ALL';
   String _selectedStatus = 'ALL';
   String _selectedSort = 'DEFAULT';
+  final Set<String> _selectedCustomerIds = {};
 
   @override
   void initState() {
@@ -189,6 +191,29 @@ class _CustomersScreenState extends State<CustomersScreen> {
   @override
   Widget build(BuildContext context) {
     final filteredCustomers = _filteredCustomers;
+    final activeCount = _customers.where((c) => c.isActive).length;
+    final inactiveCount = _customers.length - activeCount;
+
+    final tabs = [
+      AdminFolderTabItem(
+        key: 'ALL',
+        label: 'All Customers',
+        icon: Icons.people_outline_rounded,
+        count: _customers.length,
+      ),
+      AdminFolderTabItem(
+        key: 'ACTIVE',
+        label: 'Active',
+        icon: Icons.check_circle_outline_rounded,
+        count: activeCount,
+      ),
+      AdminFolderTabItem(
+        key: 'INACTIVE',
+        label: 'Inactive',
+        icon: Icons.block_rounded,
+        count: inactiveCount,
+      ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -204,8 +229,23 @@ class _CustomersScreenState extends State<CustomersScreen> {
         _buildFilterBar(),
         const SizedBox(height: AppTheme.sectionGap),
 
-        Container(
-          decoration: AppTheme.cardDecoration(),
+        AdminTableCard(
+          tabs: tabs,
+          selectedTabKey: _selectedStatus,
+          onTabSelected: (key) => setState(() => _selectedStatus = key),
+          searchController: _searchController,
+          searchHint: 'Filter by Name, Email or Phone...',
+          searchQuery: _searchQuery,
+          hasActiveFilters: _hasActiveFilters,
+          onClearFilters: _resetFilters,
+          actions: [
+            OutlinedButton.icon(
+              onPressed: _isLoading ? null : _loadCustomers,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Refresh'),
+              style: AppTheme.pillOutlinedButtonStyle(),
+            ),
+          ],
           child: _buildBody(filteredCustomers),
         ),
       ],
@@ -744,99 +784,21 @@ class _CustomersScreenState extends State<CustomersScreen> {
     List<Customer> customers,
     double minWidth,
   ) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minWidth: minWidth),
-        child: DataTable(
-          headingRowHeight: 46,
-          dataRowMinHeight: 62,
-          dataRowMaxHeight: 70,
-          horizontalMargin: 16,
-          columnSpacing: 24,
-          headingRowColor: WidgetStateProperty.all(AppTheme.subtleSurface),
-          columns: const [
-            DataColumn(
-              label: Text(
-                'CUSTOMER INFO',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11,
-                  color: AppTheme.textSecondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'EMAIL ADDRESS',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11,
-                  color: AppTheme.textSecondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'CONTACT',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11,
-                  color: AppTheme.textSecondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'TOTAL SPEND',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11,
-                  color: AppTheme.textSecondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'ORDERS',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11,
-                  color: AppTheme.textSecondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'STATUS',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11,
-                  color: AppTheme.textSecondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'ACTION',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 11,
-                  color: AppTheme.textSecondary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-          ],
-          rows: customers.map(_buildCustomerRow).toList(),
-        ),
-      ),
+    return buildAdminStyledDataTable(
+      context: context,
+      showCheckboxColumn: true,
+      minWidth: minWidth,
+      rowHeight: 62,
+      columns: const [
+        DataColumn(label: AdminTableHeaderText('Customer Info', showSortArrow: true)),
+        DataColumn(label: AdminTableHeaderText('Email Address')),
+        DataColumn(label: AdminTableHeaderText('Contact')),
+        DataColumn(numeric: true, label: AdminTableHeaderText('Total Spend')),
+        DataColumn(label: AdminTableHeaderText('Orders')),
+        DataColumn(label: AdminTableHeaderText('Status')),
+        DataColumn(label: Text('')),
+      ],
+      rows: customers.map(_buildCustomerRow).toList(),
     );
   }
 
@@ -845,8 +807,19 @@ class _CustomersScreenState extends State<CustomersScreen> {
     final hasName = customer.fullName.trim().isNotEmpty;
     final initials = _initials(customer);
     final spend = double.tryParse(customer.totalSpend) ?? 0.0;
+    final isSelected = _selectedCustomerIds.contains(customer.id);
 
     return DataRow(
+      selected: isSelected,
+      onSelectChanged: (selected) {
+        setState(() {
+          if (selected == true) {
+            _selectedCustomerIds.add(customer.id);
+          } else {
+            _selectedCustomerIds.remove(customer.id);
+          }
+        });
+      },
       cells: [
         DataCell(
           Row(
@@ -1087,21 +1060,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
   }
 
   Widget _buildStatusBadge(bool isActive) {
-    final color = isActive ? Colors.green : Colors.red;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        isActive ? 'ACTIVE' : 'INACTIVE',
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
+    return AdminStatusPill(
+      label: isActive ? 'ACTIVE' : 'INACTIVE',
+      color: isActive ? AppTheme.success : AppTheme.danger,
     );
   }
 

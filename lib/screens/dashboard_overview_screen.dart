@@ -4,6 +4,7 @@ import 'package:ruscfit_super_admin/models/dashboard_model.dart';
 import 'package:ruscfit_super_admin/models/order_model.dart';
 import 'package:ruscfit_super_admin/services/admin_service.dart';
 import 'package:ruscfit_super_admin/theme/app_theme.dart';
+import 'package:ruscfit_super_admin/widgets/admin_table_view.dart';
 
 class DashboardOverviewScreen extends StatefulWidget {
   final Function(String) onMenuSelected;
@@ -1332,92 +1333,27 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minWidth: constraints.maxWidth,
-                        ),
-                        child: DataTable(
-                          headingRowHeight: 44,
-                          dataRowMinHeight: 54,
-                          dataRowMaxHeight: 62,
-                          horizontalMargin: 16,
-                          columnSpacing: 28,
-                          headingRowColor: WidgetStateProperty.all(
-                            AppTheme.subtleSurface,
+                    return buildAdminStyledDataTable(
+                      context: context,
+                      minWidth: constraints.maxWidth,
+                      rowHeight: 54,
+                      columns: const [
+                        DataColumn(
+                          label: AdminTableHeaderText(
+                            'Order ID',
+                            showSortArrow: true,
                           ),
-                          columns: const [
-                            DataColumn(
-                              label: Text(
-                                'ORDER ID',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 11,
-                                  color: AppTheme.textSecondary,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                'CUSTOMER',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 11,
-                                  color: AppTheme.textSecondary,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                'PRODUCT',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 11,
-                                  color: AppTheme.textSecondary,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                'STATUS',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 11,
-                                  color: AppTheme.textSecondary,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                'AMOUNT',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 11,
-                                  color: AppTheme.textSecondary,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                'ACTION',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 11,
-                                  color: AppTheme.textSecondary,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                          ],
-                          rows: _recentOrders.map(_buildOrderRow).toList(),
                         ),
-                      ),
+                        DataColumn(label: AdminTableHeaderText('Customer')),
+                        DataColumn(label: AdminTableHeaderText('Product')),
+                        DataColumn(label: AdminTableHeaderText('Status')),
+                        DataColumn(
+                          numeric: true,
+                          label: AdminTableHeaderText('Amount'),
+                        ),
+                        DataColumn(label: Text('')),
+                      ],
+                      rows: _recentOrders.map(_buildOrderRow).toList(),
                     );
                   },
                 ),
@@ -1491,20 +1427,9 @@ class _DashboardOverviewScreenState extends State<DashboardOverviewScreen>
         ),
         DataCell(Text(productName, style: const TextStyle(fontSize: 13))),
         DataCell(
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              _formatStatusLabel(order.orderStatus),
-              style: TextStyle(
-                color: statusColor,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          AdminStatusPill(
+            label: _formatStatusLabel(order.orderStatus).toUpperCase(),
+            color: statusColor,
           ),
         ),
         DataCell(

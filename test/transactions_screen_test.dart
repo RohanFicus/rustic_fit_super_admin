@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ruscfit_super_admin/models/order_model.dart';
 import 'package:ruscfit_super_admin/models/payment_attempt_model.dart';
 import 'package:ruscfit_super_admin/screens/transactions_screen.dart';
+import 'package:ruscfit_super_admin/widgets/admin_table_view.dart';
 
 void main() {
   List<PaymentAttempt> buildSampleAttempts() {
@@ -133,8 +134,13 @@ void main() {
     expect(find.text('PAY-PAY967b510508f84aac8'), findsOneWidget);
     expect(find.text('PAY-PAY4f100150271a4ab78'), findsOneWidget);
 
-    // Filter by CREATED
-    await tester.tap(find.widgetWithText(ChoiceChip, 'CREATED'));
+    // Filter by CREATED folder tab
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AdminFolderTabStrip),
+        matching: find.text('CREATED'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('PAY-PAY967b510508f84aac8'), findsNothing);

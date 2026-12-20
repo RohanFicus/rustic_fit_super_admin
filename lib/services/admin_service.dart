@@ -9,6 +9,7 @@ import 'package:ruscfit_super_admin/models/service_location_model.dart';
 import 'package:ruscfit_super_admin/models/product_model.dart';
 import 'package:ruscfit_super_admin/models/customer_model.dart';
 import 'package:ruscfit_super_admin/models/tailor_model.dart';
+import 'package:ruscfit_super_admin/models/delivery_partner_model.dart';
 import 'package:ruscfit_super_admin/models/order_model.dart';
 import 'package:ruscfit_super_admin/models/dashboard_model.dart';
 import 'package:ruscfit_super_admin/models/payment_attempt_model.dart';
@@ -17,6 +18,9 @@ import 'package:ruscfit_super_admin/services/config.dart';
 
 class AdminService {
   final String baseUrl = ApiConfig.baseUrl;
+  final http.Client? _client;
+
+  AdminService({http.Client? client}) : _client = client;
 
   Future<Map<String, String>> _getHeaders({bool isMultipart = false}) async {
     final token = await StorageService().getToken();
@@ -1098,6 +1102,65 @@ class AdminService {
     }
   }
 
+  static Uri buildAssignTailorUri(String baseUrl, String orderId) {
+    return Uri.parse('$baseUrl/admin/order/$orderId/assign-tailor');
+  }
+
+  static Map<String, dynamic>? _tryDecodeJsonMap(String body) {
+    if (body.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
+  }
+
+  /// Parses the response from `PUT /admin/order/<orderId>/assign-tailor`,
+  /// safely handling empty (`Content-Length: 0`) or non-JSON error bodies.
+  static OrderData parseAssignTailorResponse(http.Response response) {
+    final jsonResponse = _tryDecodeJsonMap(response.body);
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (jsonResponse != null) {
+        final orderResponse = OrderResponse.fromJson(jsonResponse);
+        if (orderResponse.data != null) {
+          return orderResponse.data!;
+        }
+        if (orderResponse.message.isNotEmpty) {
+          throw Exception(orderResponse.message);
+        }
+      }
+      throw Exception('Assign tailor response contained no order data');
+    }
+
+    final serverMessage = jsonResponse?['message']?.toString();
+    throw Exception(
+      (serverMessage != null && serverMessage.isNotEmpty)
+          ? serverMessage
+          : 'Failed to assign tailor to order (HTTP ${response.statusCode})',
+    );
+  }
+
+  Future<OrderData> assignTailorToOrder({
+    required String orderId,
+    required String tailorId,
+  }) async {
+    final url = buildAssignTailorUri(baseUrl, orderId);
+    final headers = await _getHeaders();
+    final body = jsonEncode({'tailorId': tailorId});
+    final response = _client != null
+        ? await _client.put(url, headers: headers, body: body)
+        : await http.put(url, headers: headers, body: body);
+
+    return parseAssignTailorResponse(response);
+  }
+
   // ==========================================
   // DASHBOARD
   // ==========================================
@@ -1132,15 +1195,263 @@ class AdminService {
     final url = Uri.parse('$baseUrl/admin/payment/attempts');
     final response = await http.get(url, headers: await _getHeaders());
 
-    final jsonResponse = jsonDecode(response.body);
+    final jsonResponse = _tryDecodeJsonMap(response.body);
     if (response.statusCode == 200) {
-      final attemptsResponse = PaymentAttemptsResponse.fromJson(jsonResponse);
+      final attemptsResponse = PaymentAttemptsResponse.fromJson(jsonResponse ?? {});
       return attemptsResponse.data;
     } else {
       throw Exception(
-        jsonResponse['message'] ?? 'Failed to fetch payment attempts',
+        _extractErrorMessage(
+          jsonResponse,
+          response.statusCode,
+          'Failed to fetch payment attempts',
+        ),
       );
     }
+  }
+
+  // ==========================================
+  // DELIVERY PARTNERS
+  // ==========================================
+
+  static Uri buildDeliveryPartnerUri(String baseUrl) {
+    return Uri.parse('$baseUrl/admin/delivery-partner');
+  }
+
+  static Uri buildDeliveryPartnerByIdUri(
+    String baseUrl,
+    String deliveryPartnerId,
+  ) {
+    return Uri.parse('$baseUrl/admin/delivery-partner/$deliveryPartnerId');
+  }
+
+  static String _extractErrorMessage(
+    Map<String, dynamic>? jsonResponse,
+    int statusCode,
+    String fallback,
+  ) {
+    final serverMessage = jsonResponse?['message']?.toString().trim();
+    if (serverMessage != null && serverMessage.isNotEmpty) {
+      return serverMessage;
+    }
+    return '$fallback (HTTP $statusCode)';
+  }
+
+  void _populateOptionalDeliveryPartnerFields(
+    http.MultipartRequest request, {
+    String? lastName,
+    String? vehicleType,
+    String? vehicleNumber,
+    String? drivingLicenseNumber,
+    String? deliveryChargePerOrder,
+    bool? isAvailable,
+    bool? isActive,
+    List<int>? profileImageBytes,
+    String? profileImageFileName,
+  }) {
+    final optionalFields = <String, String?>{
+      'lastName': lastName,
+      'vehicleType': vehicleType,
+      'vehicleNumber': vehicleNumber,
+      'drivingLicenseNumber': drivingLicenseNumber,
+      'deliveryChargePerOrder': deliveryChargePerOrder,
+      if (isAvailable != null) 'isAvailable': isAvailable.toString(),
+      if (isActive != null) 'isActive': isActive.toString(),
+    };
+    for (final entry in optionalFields.entries) {
+      final value = entry.value?.trim();
+      if (value != null && value.isNotEmpty) {
+        request.fields[entry.key] = value;
+      }
+    }
+
+    if (profileImageBytes != null &&
+        profileImageBytes.isNotEmpty &&
+        profileImageFileName != null &&
+        profileImageFileName.trim().isNotEmpty) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'profileImage',
+          profileImageBytes,
+          filename: profileImageFileName.trim(),
+        ),
+      );
+    }
+  }
+
+  DeliveryPartner _parseDeliveryPartnerSingleResponse(
+    http.Response response, {
+    required String emptyDataError,
+    required String failureFallback,
+  }) {
+    final jsonResponse = _tryDecodeJsonMap(response.body);
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (jsonResponse != null) {
+        final partnerResponse = DeliveryPartnerResponse.fromJson(jsonResponse);
+        if (partnerResponse.data != null) {
+          return partnerResponse.data!;
+        }
+        if (partnerResponse.message.isNotEmpty) {
+          throw Exception(partnerResponse.message);
+        }
+      }
+      throw Exception(emptyDataError);
+    }
+
+    throw Exception(
+      _extractErrorMessage(jsonResponse, response.statusCode, failureFallback),
+    );
+  }
+
+  /// Fetches all delivery partners from `GET /admin/delivery-partner`.
+  Future<List<DeliveryPartner>> getDeliveryPartners() async {
+    final url = buildDeliveryPartnerUri(baseUrl);
+    final headers = await _getHeaders();
+    final response = _client != null
+        ? await _client.get(url, headers: headers)
+        : await http.get(url, headers: headers);
+
+    final jsonResponse = _tryDecodeJsonMap(response.body);
+    if (response.statusCode == 200 && jsonResponse != null) {
+      return DeliveryPartnersResponse.fromJson(jsonResponse).data;
+    }
+    throw Exception(
+      _extractErrorMessage(
+        jsonResponse,
+        response.statusCode,
+        'Failed to fetch delivery partners',
+      ),
+    );
+  }
+
+  /// Creates a delivery partner via `POST /admin/delivery-partner` multipart form-data.
+  Future<DeliveryPartner> createDeliveryPartner({
+    required String firstName,
+    required String email,
+    required String mobile,
+    required String password,
+    required String countryCode,
+    required String address,
+    required String city,
+    required String state,
+    required String pincode,
+    String? lastName,
+    String? vehicleType,
+    String? vehicleNumber,
+    String? drivingLicenseNumber,
+    String? deliveryChargePerOrder,
+    List<int>? profileImageBytes,
+    String? profileImageFileName,
+  }) async {
+    final url = buildDeliveryPartnerUri(baseUrl);
+    final request = http.MultipartRequest('POST', url);
+    request.headers.addAll(await _getHeaders(isMultipart: true));
+
+    request.fields['firstName'] = firstName.trim();
+    request.fields['email'] = email.trim();
+    request.fields['mobile'] = mobile.trim();
+    request.fields['password'] = password;
+    request.fields['countryCode'] = countryCode.trim();
+    request.fields['address'] = address.trim();
+    request.fields['city'] = city.trim();
+    request.fields['state'] = state.trim();
+    request.fields['pincode'] = pincode.trim();
+
+    _populateOptionalDeliveryPartnerFields(
+      request,
+      lastName: lastName,
+      vehicleType: vehicleType,
+      vehicleNumber: vehicleNumber,
+      drivingLicenseNumber: drivingLicenseNumber,
+      deliveryChargePerOrder: deliveryChargePerOrder,
+      profileImageBytes: profileImageBytes,
+      profileImageFileName: profileImageFileName,
+    );
+
+    final streamedResponse = _client != null
+        ? await _client.send(request)
+        : await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+    return _parseDeliveryPartnerSingleResponse(
+      response,
+      emptyDataError: 'Create delivery partner response contained no data',
+      failureFallback: 'Failed to create delivery partner',
+    );
+  }
+
+  /// Updates an existing delivery partner via `PUT /admin/delivery-partner/<id>`.
+  Future<DeliveryPartner> updateDeliveryPartner({
+    required String deliveryPartnerId,
+    required String firstName,
+    required String address,
+    required String city,
+    required String state,
+    required String pincode,
+    String? lastName,
+    String? vehicleType,
+    String? vehicleNumber,
+    String? drivingLicenseNumber,
+    String? deliveryChargePerOrder,
+    bool? isAvailable,
+    bool? isActive,
+    List<int>? profileImageBytes,
+    String? profileImageFileName,
+  }) async {
+    final url = buildDeliveryPartnerByIdUri(baseUrl, deliveryPartnerId);
+    final request = http.MultipartRequest('PUT', url);
+    request.headers.addAll(await _getHeaders(isMultipart: true));
+
+    request.fields['firstName'] = firstName.trim();
+    request.fields['address'] = address.trim();
+    request.fields['city'] = city.trim();
+    request.fields['state'] = state.trim();
+    request.fields['pincode'] = pincode.trim();
+
+    _populateOptionalDeliveryPartnerFields(
+      request,
+      lastName: lastName,
+      vehicleType: vehicleType,
+      vehicleNumber: vehicleNumber,
+      drivingLicenseNumber: drivingLicenseNumber,
+      deliveryChargePerOrder: deliveryChargePerOrder,
+      isAvailable: isAvailable,
+      isActive: isActive,
+      profileImageBytes: profileImageBytes,
+      profileImageFileName: profileImageFileName,
+    );
+
+    final streamedResponse = _client != null
+        ? await _client.send(request)
+        : await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+    return _parseDeliveryPartnerSingleResponse(
+      response,
+      emptyDataError: 'Update delivery partner response contained no data',
+      failureFallback: 'Failed to update delivery partner',
+    );
+  }
+
+  /// Deletes a delivery partner via `DELETE /admin/delivery-partner/<id>`.
+  Future<void> deleteDeliveryPartner(String deliveryPartnerId) async {
+    final url = buildDeliveryPartnerByIdUri(baseUrl, deliveryPartnerId);
+    final headers = await _getHeaders();
+    final response = _client != null
+        ? await _client.delete(url, headers: headers)
+        : await http.delete(url, headers: headers);
+
+    if (response.statusCode == 200 ||
+        response.statusCode == 202 ||
+        response.statusCode == 204) {
+      return;
+    }
+    final jsonResponse = _tryDecodeJsonMap(response.body);
+    throw Exception(
+      _extractErrorMessage(
+        jsonResponse,
+        response.statusCode,
+        'Failed to delete delivery partner',
+      ),
+    );
   }
 }
 

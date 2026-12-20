@@ -2,7 +2,7 @@ class ApiConfig {
   static const String baseUrl = String.fromEnvironment(
     'BASE_URL',
     defaultValue:
-        'https://gwen-postmycotic-overtrustfully.ngrok-free.dev/api/v1', //  //'http://localhost:3000', 'https://gwen-postmycotic-overtrustfully.ngrok-free.dev/', //'http://localhost:3000', //
+        'https://chloride-hefty-chute.ngrok-free.dev/api/v1', //  //'http://localhost:3000', 'https://gwen-postmycotic-overtrustfully.ngrok-free.dev/', //'http://localhost:3000', //
   );
 
   static const Map<String, String> imageHeaders = {

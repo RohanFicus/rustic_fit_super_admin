@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../models/tailor_model.dart';
 import '../services/admin_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/admin_table_view.dart';
 import '../widgets/app_network_image.dart';
 
 class TailorsScreen extends StatefulWidget {
@@ -14,10 +16,14 @@ class TailorsScreen extends StatefulWidget {
 }
 
 class _TailorsScreenState extends State<TailorsScreen> {
+  static const List<String> _filters = ['All', 'Available', 'On Leave', 'Inactive'];
+
   List<Tailor> _tailors = [];
   bool _isLoading = true;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  String _selectedFilter = 'All';
+  final Set<String> _selectedTailorIds = {};
 
   @override
   void initState() {
@@ -89,9 +95,37 @@ class _TailorsScreenState extends State<TailorsScreen> {
     }
   }
 
+  bool _matchesTailorFilter(Tailor tailor, String filter) {
+    switch (filter) {
+      case 'Available':
+        return tailor.isAvailable && tailor.isActive;
+      case 'On Leave':
+        return !tailor.isAvailable;
+      case 'Inactive':
+        return !tailor.isActive;
+      default:
+        return true;
+    }
+  }
+
+  IconData _filterTabIcon(String filter) {
+    switch (filter) {
+      case 'Available':
+        return Icons.check_circle_outline_rounded;
+      case 'On Leave':
+        return Icons.pause_circle_outline_rounded;
+      case 'Inactive':
+        return Icons.block_rounded;
+      default:
+        return Icons.content_cut_rounded;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final filteredTailors = _tailors.where((tailor) {
+      if (!_matchesTailorFilter(tailor, _selectedFilter)) return false;
+
       final fullName = tailor.fullName.toLowerCase();
       final code = tailor.tailorCode.toLowerCase();
       final email = tailor.email.toLowerCase();
@@ -106,217 +140,245 @@ class _TailorsScreenState extends State<TailorsScreen> {
           city.contains(_searchQuery);
     }).toList();
 
+    final tabs = _filters.map((filter) {
+      final count = _tailors.where((t) => _matchesTailorFilter(t, filter)).length;
+      return AdminFolderTabItem(
+        key: filter,
+        label: filter,
+        icon: _filterTabIcon(filter),
+        count: count,
+      );
+    }).toList();
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 20,
-          runSpacing: 20,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Tailor Directory',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF333333),
-                  ),
-                ),
-                Text(
-                  'Manage workshop team, capacities, stitching commissions, and service assignments',
-                  style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-                ),
-              ],
+            const Text(
+              'Tailor Directory',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.textPrimary,
+                letterSpacing: -0.3,
+              ),
             ),
-            Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                Container(
-                  width: MediaQuery.of(context).size.width < 600
-                      ? double.infinity
-                      : 320,
-                  height: 45,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.02),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                    border: Border.all(color: Colors.grey[200]!),
-                  ),
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: const InputDecoration(
-                      hintText: 'Search by Name, Code, Spec, City...',
-                      hintStyle: TextStyle(fontSize: 13, color: Colors.grey),
-                      prefixIcon: Icon(
-                        Icons.search_rounded,
-                        color: Colors.grey,
-                        size: 18,
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(vertical: 11),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: MediaQuery.of(context).size.width < 600
-                      ? double.infinity
-                      : null,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _showTailorDialog(),
-                    icon: const Icon(Icons.person_add_rounded, size: 20),
-                    label: const Text('Add Tailor'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6A1B9A),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 15,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 2),
+            Text(
+              'Showing ${filteredTailors.length} of ${_tailors.length} tailors • Manage workshop team & commissions',
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppTheme.textSecondary,
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 30),
+        const SizedBox(height: AppTheme.sectionGap),
+        AdminTableCard(
+          tabs: tabs,
+          selectedTabKey: _selectedFilter,
+          onTabSelected: (key) => setState(() => _selectedFilter = key),
+          searchController: _searchController,
+          searchHint: 'Filter by name, code, spec, city...',
+          searchQuery: _searchQuery,
+          hasActiveFilters: _searchQuery.isNotEmpty || _selectedFilter != 'All',
+          onClearFilters: () {
+            _searchController.clear();
+            setState(() => _selectedFilter = 'All');
+          },
+          actions: [
+            OutlinedButton.icon(
+              onPressed: _isLoading ? null : _loadTailors,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Refresh'),
+              style: AppTheme.pillOutlinedButtonStyle(),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => _showTailorDialog(),
+              icon: const Icon(Icons.add_rounded, size: 17),
+              label: const Text('Add Tailor'),
+              style: AppTheme.pillPrimaryButtonStyle(),
+            ),
+          ],
+          child: _buildTailorBody(filteredTailors),
+        ),
+      ],
+    );
+  }
 
-        // Tailor Directory Table
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.02),
-                blurRadius: 15,
-                offset: const Offset(0, 8),
+  Widget _buildTailorBody(List<Tailor> filteredTailors) {
+    if (_isLoading) {
+      return const Padding(
+        padding: EdgeInsets.all(48),
+        child: Center(
+          child: CircularProgressIndicator(color: AppTheme.primary),
+        ),
+      );
+    }
+
+    if (filteredTailors.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(48),
+        child: Center(
+          child: Text(
+            'No tailors found.',
+            style: TextStyle(color: AppTheme.textSecondary),
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 860) {
+          return ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(14),
+            itemCount: filteredTailors.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            itemBuilder: (context, index) =>
+                _buildMobileTailorCard(filteredTailors[index]),
+          );
+        }
+
+        return buildAdminStyledDataTable(
+          context: context,
+          showCheckboxColumn: true,
+          minWidth: constraints.maxWidth,
+          rowHeight: 62,
+          columns: const [
+            DataColumn(label: AdminTableHeaderText('Code', showSortArrow: true)),
+            DataColumn(label: AdminTableHeaderText('Tailor')),
+            DataColumn(label: AdminTableHeaderText('Contact')),
+            DataColumn(label: AdminTableHeaderText('Rating & Exp')),
+            DataColumn(label: AdminTableHeaderText('Status')),
+            DataColumn(
+              numeric: true,
+              label: AdminTableHeaderText('Earnings'),
+            ),
+            DataColumn(label: Text('')),
+          ],
+          rows: filteredTailors.map(_buildTailorRow).toList(),
+        );
+      },
+    );
+  }
+
+  Widget _buildMobileTailorCard(Tailor tailor) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: AppTheme.subtleSurface,
+                backgroundImage: tailor.profileImage.isNotEmpty
+                    ? appNetworkImageProvider(tailor.profileImage)
+                    : null,
+                child: tailor.profileImage.isEmpty
+                    ? Text(
+                        tailor.fullName.isNotEmpty
+                            ? tailor.fullName[0].toUpperCase()
+                            : 'T',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.primary,
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tailor.fullName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      '${tailor.tailorCode} • ${tailor.specialization}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _buildTailorRowMenu(tailor),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              AdminStatusPill(
+                label: tailor.isAvailable ? 'AVAILABLE' : 'ON LEAVE',
+                color: tailor.isAvailable ? AppTheme.success : AppTheme.warning,
+              ),
+              Text(
+                '₹${tailor.totalEarnings} • ${tailor.completedOrders} orders',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary,
+                ),
               ),
             ],
-            border: Border.all(color: Colors.grey[100]!),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _isLoading
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(50.0),
-                        child: CircularProgressIndicator(
-                          color: Color(0xFF6A1B9A),
-                        ),
-                      ),
-                    )
-                  : filteredTailors.isEmpty
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(50.0),
-                            child: Text('No tailors found.'),
-                          ),
-                        )
-                      : LayoutBuilder(
-                          builder: (context, constraints) {
-                            return SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minWidth: constraints.maxWidth,
-                                ),
-                                child: DataTable(
-                                  headingRowHeight: 56,
-                                  dataRowMinHeight: 76,
-                                  dataRowMaxHeight: 76,
-                                  horizontalMargin: 24,
-                                  columnSpacing: 24,
-                                  headingRowColor: WidgetStateProperty.all(
-                                    Colors.grey[50],
-                                  ),
-                                  columns: const [
-                                    DataColumn(
-                                      label: Text(
-                                        'TAILOR',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'CONTACT INFO',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'RATING & EXP',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'ORDERS & EARNINGS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'AVAILABILITY',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'ACTIONS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  rows: filteredTailors
-                                      .map((tailor) => _buildTailorRow(tailor))
-                                      .toList(),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-            ],
-          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTailorRowMenu(Tailor tailor) {
+    return AdminRowOverflowMenu(
+      onSelected: (value) {
+        switch (value) {
+          case 'view':
+            _showTailorDetailsDialog(tailor);
+            break;
+          case 'edit':
+            _showTailorDialog(tailor: tailor);
+            break;
+          case 'toggle':
+            _toggleAvailability(tailor, !tailor.isAvailable);
+            break;
+        }
+      },
+      items: [
+        const AdminRowActionItem(
+          value: 'view',
+          label: 'View Profile',
+          icon: Icons.visibility_outlined,
+        ),
+        const AdminRowActionItem(
+          value: 'edit',
+          label: 'Edit Profile',
+          icon: Icons.edit_outlined,
+        ),
+        AdminRowActionItem(
+          value: 'toggle',
+          label: tailor.isAvailable ? 'Mark On Leave' : 'Mark Available',
+          icon: tailor.isAvailable
+              ? Icons.pause_circle_outline_rounded
+              : Icons.check_circle_outline_rounded,
         ),
       ],
     );
@@ -331,17 +393,37 @@ class _TailorsScreenState extends State<TailorsScreen> {
     final code = tailor.tailorCode;
     final exp = '${tailor.experienceYears} Yrs';
     final rating = tailor.rating;
-
     final isAvailable = tailor.isAvailable;
+    final isSelected = _selectedTailorIds.contains(tailor.id);
 
     return DataRow(
+      selected: isSelected,
+      onSelectChanged: (selected) {
+        setState(() {
+          if (selected == true) {
+            _selectedTailorIds.add(tailor.id);
+          } else {
+            _selectedTailorIds.remove(tailor.id);
+          }
+        });
+      },
       cells: [
+        DataCell(
+          Text(
+            code,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+        ),
         DataCell(
           Row(
             children: [
               CircleAvatar(
-                radius: 20,
-                backgroundColor: const Color(0xFFF3E5F5),
+                radius: 17,
+                backgroundColor: AppTheme.subtleSurface,
                 backgroundImage: tailor.profileImage.isNotEmpty
                     ? appNetworkImageProvider(tailor.profileImage)
                     : null,
@@ -349,13 +431,13 @@ class _TailorsScreenState extends State<TailorsScreen> {
                     ? Text(
                         name.isNotEmpty ? name[0].toUpperCase() : 'T',
                         style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF6A1B9A),
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.primary,
                         ),
                       )
                     : null,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -363,13 +445,17 @@ class _TailorsScreenState extends State<TailorsScreen> {
                   Text(
                     name,
                     style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: AppTheme.textPrimary,
                     ),
                   ),
                   Text(
-                    code,
-                    style: TextStyle(color: Colors.grey[500], fontSize: 11),
+                    tailor.specialization,
+                    style: const TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 11,
+                    ),
                   ),
                 ],
               ),
@@ -381,10 +467,13 @@ class _TailorsScreenState extends State<TailorsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(email, style: const TextStyle(fontSize: 13)),
+              Text(email, style: const TextStyle(fontSize: 12)),
               Text(
                 phone,
-                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 11,
+                ),
               ),
             ],
           ),
@@ -392,84 +481,54 @@ class _TailorsScreenState extends State<TailorsScreen> {
         DataCell(
           Row(
             children: [
-              const Icon(Icons.star, color: Colors.amber, size: 16),
+              const Icon(Icons.star, color: Colors.amber, size: 15),
               const SizedBox(width: 4),
               Text(
                 rating,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
               Text(
                 ' ($exp)',
-                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 12,
+                ),
               ),
             ],
+          ),
+        ),
+        DataCell(
+          AdminStatusPill(
+            label: isAvailable ? 'AVAILABLE' : 'ON LEAVE',
+            color: isAvailable ? AppTheme.success : AppTheme.warning,
           ),
         ),
         DataCell(
           Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 '₹${tailor.totalEarnings}',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
               Text(
-                '${tailor.completedOrders} Completed',
-                style: TextStyle(color: Colors.grey[600], fontSize: 11),
-              ),
-            ],
-          ),
-        ),
-        DataCell(
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: isAvailable ? Colors.green[50] : Colors.orange[50],
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              isAvailable ? 'AVAILABLE' : 'ON LEAVE',
-              style: TextStyle(
-                color: isAvailable ? Colors.green[700] : Colors.orange[700],
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ),
-        DataCell(
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(
-                  Icons.visibility_outlined,
-                  size: 20,
-                  color: Colors.grey,
-                ),
-                onPressed: () => _showTailorDetailsDialog(tailor),
-                tooltip: 'View Profile',
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.edit_outlined,
-                  size: 20,
-                  color: Color(0xFF6A1B9A),
-                ),
-                onPressed: () => _showTailorDialog(tailor: tailor),
-                tooltip: 'Edit Profile',
-              ),
-              Transform.scale(
-                scale: 0.7,
-                child: Switch(
-                  value: isAvailable,
-                  onChanged: (val) => _toggleAvailability(tailor, val),
-                  activeColor: const Color(0xFF6A1B9A),
+                '${tailor.completedOrders} completed',
+                style: const TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 11,
                 ),
               ),
             ],
           ),
         ),
+        DataCell(_buildTailorRowMenu(tailor)),
       ],
     );
   }
@@ -968,8 +1027,9 @@ class _TailorsScreenState extends State<TailorsScreen> {
                                       );
                                     }
                                     _loadTailors();
-                                    if (mounted) Navigator.pop(context);
+                                    if (context.mounted) Navigator.pop(context);
                                   } catch (e) {
+                                    if (!context.mounted) return;
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text('Failed to save tailor: $e'),
@@ -1027,7 +1087,7 @@ class _TailorsScreenState extends State<TailorsScreen> {
             prefixIcon: Icon(
               icon,
               size: 18,
-              color: const Color(0xFF6A1B9A).withOpacity(0.5),
+              color: const Color(0xFF6A1B9A).withValues(alpha: 0.5),
             ),
             filled: true,
             fillColor: Colors.grey[50],

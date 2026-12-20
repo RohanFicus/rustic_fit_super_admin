@@ -4,6 +4,7 @@ import 'package:ruscfit_super_admin/models/order_model.dart';
 import 'package:ruscfit_super_admin/models/payment_attempt_model.dart';
 import 'package:ruscfit_super_admin/services/admin_service.dart';
 import 'package:ruscfit_super_admin/theme/app_theme.dart';
+import 'package:ruscfit_super_admin/widgets/admin_table_view.dart';
 
 class TransactionsScreen extends StatefulWidget {
   final Future<List<PaymentAttempt>> Function()? loadPaymentAttempts;
@@ -33,6 +34,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   String _selectedOrderPaymentStatus = 'ALL';
   String _selectedPlan = 'ALL';
   bool _showAdvancedFilters = false;
+  final Set<String> _selectedAttemptIds = {};
 
   @override
   void initState() {
@@ -684,13 +686,76 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           const SizedBox(height: AppTheme.sectionGap),
         ],
 
-        // Search & Filter Bar
-        _buildFilterControls(context),
-        const SizedBox(height: AppTheme.sectionGap),
+        if (_showAdvancedFilters) ...[
+          _buildFilterControls(context),
+          const SizedBox(height: AppTheme.sectionGap),
+        ],
 
         // Transactions Table / States
-        Container(
-          decoration: AppTheme.cardDecoration(),
+        AdminTableCard(
+          tabs: [
+            AdminFolderTabItem(
+              key: 'ALL',
+              label: 'All',
+              icon: Icons.receipt_long_outlined,
+              count: _attempts.length,
+            ),
+            AdminFolderTabItem(
+              key: 'PAID',
+              label: 'PAID',
+              icon: Icons.check_circle_outline_rounded,
+              count: _attempts
+                  .where((a) => a.paymentStatus.toUpperCase() == 'PAID')
+                  .length,
+            ),
+            AdminFolderTabItem(
+              key: 'CREATED',
+              label: 'CREATED',
+              icon: Icons.schedule_rounded,
+              count: _attempts
+                  .where((a) => a.paymentStatus.toUpperCase() == 'CREATED')
+                  .length,
+            ),
+            AdminFolderTabItem(
+              key: 'FAILED',
+              label: 'FAILED',
+              icon: Icons.error_outline_rounded,
+              count: _attempts
+                  .where((a) => a.paymentStatus.toUpperCase() == 'FAILED')
+                  .length,
+            ),
+          ],
+          selectedTabKey: _selectedPaymentStatus,
+          onTabSelected: (key) => setState(() => _selectedPaymentStatus = key),
+          searchController: _searchController,
+          searchHint: 'Filter by ref, gateway, order, customer...',
+          searchQuery: _searchQuery,
+          hasActiveFilters: _searchQuery.isNotEmpty ||
+              _selectedPaymentStatus != 'ALL' ||
+              _selectedOrderPaymentStatus != 'ALL' ||
+              _selectedPlan != 'ALL',
+          onClearFilters: () {
+            _searchController.clear();
+            setState(() {
+              _selectedPaymentStatus = 'ALL';
+              _selectedOrderPaymentStatus = 'ALL';
+              _selectedPlan = 'ALL';
+            });
+          },
+          actions: [
+            OutlinedButton.icon(
+              onPressed: _isLoading ? null : _loadTransactions,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Refresh'),
+              style: AppTheme.pillOutlinedButtonStyle(),
+            ),
+            ElevatedButton.icon(
+              onPressed: _isLoading ? null : () => _exportCsv(filtered),
+              icon: const Icon(Icons.download_rounded, size: 16),
+              label: const Text('Export CSV'),
+              style: AppTheme.pillPrimaryButtonStyle(),
+            ),
+          ],
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -718,96 +783,37 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               else
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minWidth: constraints.maxWidth,
-                        ),
-                        child: DataTable(
-                          headingRowHeight: 46,
-                          dataRowMinHeight: 60,
-                          dataRowMaxHeight: 70,
-                          horizontalMargin: 16,
-                          columnSpacing: 24,
-                          headingRowColor: WidgetStateProperty.all(
-                            AppTheme.subtleSurface,
+                    return buildAdminStyledDataTable(
+                      context: context,
+                      showCheckboxColumn: true,
+                      minWidth: constraints.maxWidth,
+                      rowHeight: 60,
+                      columns: const [
+                        DataColumn(
+                          label: AdminTableHeaderText(
+                            'Payment Ref & Gateway',
+                            showSortArrow: true,
                           ),
-                          columns: const [
-                            DataColumn(
-                              label: Text(
-                                'PAYMENT REF & GATEWAY',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                'ORDER & CUSTOMER',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                'METHOD & PLAN',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                'ATTEMPT STATUS',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                'ORDER PAYMENT',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                'AMOUNT & BALANCE',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ),
-                            DataColumn(
-                              label: Text(
-                                'ACTION',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ),
-                          ],
-                          rows: filtered.map(_buildTxnRow).toList(),
                         ),
-                      ),
+                        DataColumn(
+                          label: AdminTableHeaderText('Order & Customer'),
+                        ),
+                        DataColumn(
+                          label: AdminTableHeaderText('Method & Plan'),
+                        ),
+                        DataColumn(
+                          label: AdminTableHeaderText('Attempt Status'),
+                        ),
+                        DataColumn(
+                          label: AdminTableHeaderText('Order Payment'),
+                        ),
+                        DataColumn(
+                          numeric: true,
+                          label: AdminTableHeaderText('Amount & Balance'),
+                        ),
+                        DataColumn(label: Text('')),
+                      ],
+                      rows: filtered.map(_buildTxnRow).toList(),
                     );
                   },
                 ),
@@ -1152,26 +1158,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   Widget _buildStatusPill(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text.toUpperCase(),
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
+    return AdminStatusPill(label: text.toUpperCase(), color: color);
   }
 
   DataRow _buildTxnRow(PaymentAttempt attempt) {
     final attemptColor = _colorForStatus(attempt.paymentStatus);
     final orderPayColor = _colorForStatus(attempt.orderPaymentStatus);
+    final isSelected = _selectedAttemptIds.contains(attempt.paymentId);
 
     final gatewayLine = attempt.gatewayPaymentId != null
         ? 'Pay: ${attempt.gatewayPaymentId}'
@@ -1180,6 +1173,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             : 'No Gateway ID');
 
     return DataRow(
+      selected: isSelected,
+      onSelectChanged: (selected) {
+        setState(() {
+          if (selected == true) {
+            _selectedAttemptIds.add(attempt.paymentId);
+          } else {
+            _selectedAttemptIds.remove(attempt.paymentId);
+          }
+        });
+      },
       cells: [
         DataCell(
           Column(

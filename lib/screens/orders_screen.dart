@@ -2,10 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:ruscfit_super_admin/models/order_model.dart';
 import 'package:ruscfit_super_admin/models/tailor_model.dart';
 import 'package:ruscfit_super_admin/services/admin_service.dart';
+import 'package:ruscfit_super_admin/theme/app_theme.dart';
+import 'package:ruscfit_super_admin/widgets/admin_table_view.dart';
 import 'package:ruscfit_super_admin/widgets/app_network_image.dart';
 
+typedef AssignTailorHandler =
+    Future<OrderData> Function({
+      required String orderId,
+      required String tailorId,
+    });
+
 class OrdersScreen extends StatefulWidget {
-  const OrdersScreen({super.key});
+  final Future<List<OrderData>> Function()? loadOrders;
+  final Future<List<Tailor>> Function()? loadTailors;
+  final AssignTailorHandler? onAssignTailor;
+
+  const OrdersScreen({
+    super.key,
+    this.loadOrders,
+    this.loadTailors,
+    this.onAssignTailor,
+  });
 
   @override
   State<OrdersScreen> createState() => _OrdersScreenState();
@@ -26,6 +43,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   bool _isLoading = true;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  final Set<String> _selectedOrderIds = {};
 
   @override
   void initState() {
@@ -47,57 +65,66 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Future<void> _loadOrders() async {
     setState(() => _isLoading = true);
     try {
-      final data = await AdminService().getOrders();
+      final loader = widget.loadOrders ?? AdminService().getOrders;
+      final data = await loader();
+      if (!mounted) return;
       setState(() {
         _allOrders = data;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to load orders: $e'),
-            backgroundColor: Colors.redAccent,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to load orders: $e'),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
   Future<void> _showAssignTailorDialog(OrderData order) async {
     List<Tailor> tailors = [];
     bool loadingTailors = true;
+    bool startedFetch = false;
 
     final selectedTailor = await showDialog<Tailor>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return StatefulBuilder(
-          builder: (context, setDialogState) {
-            if (loadingTailors) {
-              AdminService().getTailors().then((data) {
-                setDialogState(() {
-                  tailors = data.where((t) => t.isActive && t.isAvailable).toList();
-                  loadingTailors = false;
-                });
-              }).catchError((e) {
-                setDialogState(() {
-                  loadingTailors = false;
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Failed to load tailors: $e')),
-                );
-              });
+          builder: (dialogContext, setDialogState) {
+            if (!startedFetch) {
+              startedFetch = true;
+              final tailorsLoader =
+                  widget.loadTailors ?? AdminService().getTailors;
+              tailorsLoader()
+                  .then((data) {
+                    if (!dialogContext.mounted) return;
+                    setDialogState(() {
+                      tailors = data
+                          .where((t) => t.isActive && t.isAvailable)
+                          .toList();
+                      loadingTailors = false;
+                    });
+                  })
+                  .catchError((e) {
+                    if (!dialogContext.mounted) return;
+                    setDialogState(() {
+                      loadingTailors = false;
+                    });
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(content: Text('Failed to load tailors: $e')),
+                    );
+                  });
             }
 
             return AlertDialog(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(15),
               ),
-              title: Text(
-                'Assign Tailor for Order ${order.orderNumber}',
-              ),
+              title: Text('Assign Tailor for Order ${order.orderNumber}'),
               content: loadingTailors
                   ? const SizedBox(
                       height: 100,
@@ -108,44 +135,48 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       ),
                     )
                   : tailors.isEmpty
-                      ? const Text('No tailors available.')
-                      : SizedBox(
-                          width: 400,
-                          height: 300,
-                          child: ListView.builder(
-                            itemCount: tailors.length,
-                            itemBuilder: (context, index) {
-                              final tailor = tailors[index];
-                              return Card(
-                                margin: const EdgeInsets.symmetric(vertical: 4),
-                                child: ListTile(
-                                  leading: tailor.profileImage.isNotEmpty
-                                      ? CircleAvatar(
-                                          backgroundImage: appNetworkImageProvider(tailor.profileImage),
-                                        )
-                                      : const CircleAvatar(
-                                          backgroundColor: Color(0xFFF3E5F5),
-                                          child: Icon(
-                                            Icons.person,
-                                            color: Color(0xFF6A1B9A),
-                                          ),
-                                        ),
-                                  title: Text('${tailor.firstName} ${tailor.lastName}'),
-                                  subtitle: Text(
-                                    '${tailor.specialization} • Exp: ${tailor.experienceYears}y',
-                                  ),
-                                  trailing: const Icon(Icons.chevron_right_rounded),
-                                  onTap: () {
-                                    Navigator.pop(context, tailor);
-                                  },
-                                ),
-                              );
-                            },
-                          ),
-                        ),
+                  ? const Text('No tailors available.')
+                  : SizedBox(
+                      width: 400,
+                      height: 300,
+                      child: ListView.builder(
+                        itemCount: tailors.length,
+                        itemBuilder: (context, index) {
+                          final tailor = tailors[index];
+                          return Card(
+                            margin: const EdgeInsets.symmetric(vertical: 4),
+                            child: ListTile(
+                              leading: tailor.profileImage.isNotEmpty
+                                  ? CircleAvatar(
+                                      backgroundImage: appNetworkImageProvider(
+                                        tailor.profileImage,
+                                      ),
+                                    )
+                                  : const CircleAvatar(
+                                      backgroundColor: Color(0xFFF3E5F5),
+                                      child: Icon(
+                                        Icons.person,
+                                        color: Color(0xFF6A1B9A),
+                                      ),
+                                    ),
+                              title: Text(
+                                '${tailor.firstName} ${tailor.lastName}',
+                              ),
+                              subtitle: Text(
+                                '${tailor.specialization} • Exp: ${tailor.experienceYears}y',
+                              ),
+                              trailing: const Icon(Icons.chevron_right_rounded),
+                              onTap: () {
+                                Navigator.pop(dialogContext, tailor);
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => Navigator.pop(dialogContext),
                   child: const Text(
                     'Cancel',
                     style: TextStyle(color: Colors.grey),
@@ -159,36 +190,37 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
 
     if (selectedTailor != null) {
+      if (!mounted) return;
       setState(() => _isLoading = true);
       try {
-        await AdminService().updateOrder(order.id, {
-          'tailorId': selectedTailor.id,
-          'orderStatus': 'ORDER_ASSIGNED',
-        });
+        final assignFn =
+            widget.onAssignTailor ?? AdminService().assignTailorToOrder;
+        final updatedOrder = await assignFn(
+          orderId: order.id,
+          tailorId: selectedTailor.userId,
+        );
 
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Assigned ${selectedTailor.firstName} ${selectedTailor.lastName} to order ${order.orderNumber}',
-              ),
-              backgroundColor: Colors.green,
-              behavior: SnackBarBehavior.floating,
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Assigned ${selectedTailor.firstName} ${selectedTailor.lastName} to order ${updatedOrder.orderNumber.isNotEmpty ? updatedOrder.orderNumber : order.orderNumber}',
             ),
-          );
-        }
+            backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
         _loadOrders();
       } catch (e) {
+        if (!mounted) return;
         setState(() => _isLoading = false);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to assign tailor: $e'),
-              backgroundColor: Colors.redAccent,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to assign tailor: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
     }
   }
@@ -199,7 +231,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
     final statuses = [
       {'value': 'ORDER_CREATED', 'label': 'Ordered (New)'},
-      {'value': 'ORDER_ASSIGNED', 'label': 'Tailor Assigned'},
+      {'value': 'TAILOR_ASSIGNED', 'label': 'Tailor Assigned'},
+      {'value': 'ORDER_ASSIGNED', 'label': 'Order Assigned'},
       {'value': 'IN_TAILORING', 'label': 'In Tailoring'},
       {'value': 'READY_TO_SHIP', 'label': 'Ready to Ship'},
       {'value': 'DELIVERED', 'label': 'Delivered'},
@@ -224,7 +257,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
-                value: statuses.any((s) => s['value'] == selectedStatus)
+                initialValue: statuses.any((s) => s['value'] == selectedStatus)
                     ? selectedStatus
                     : statuses.first['value'],
                 decoration: InputDecoration(
@@ -272,9 +305,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (result != null && result != currentStatus) {
       setState(() => _isLoading = true);
       try {
-        await AdminService().updateOrder(order.id, {
-          'orderStatus': result,
-        });
+        await AdminService().updateOrder(order.id, {'orderStatus': result});
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -342,7 +373,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         const SizedBox(height: 8),
                         Text(
                           'Ordered on: ${order.createdAt.length >= 10 ? order.createdAt.substring(0, 10) : order.createdAt}',
-                          style: TextStyle(color: Colors.grey[600], fontSize: 13),
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontSize: 13,
+                          ),
                         ),
                         const Divider(height: 32),
 
@@ -359,7 +393,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         const SizedBox(height: 8),
                         Text(
                           '${order.customer?.firstName ?? ''} ${order.customer?.lastName ?? ''}',
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         Text('Email: ${order.customer?.email ?? 'N/A'}'),
                         Text('Phone: ${order.customer?.mobile ?? 'N/A'}'),
@@ -378,7 +415,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         const SizedBox(height: 8),
                         if (order.customerAddress != null) ...[
                           Text(
-                            '${order.customerAddress!.addressLine1}, ${order.customerAddress!.addressLine2 ?? ''}',
+                            '${order.customerAddress!.addressLine1}, ${order.customerAddress!.addressLine2}',
                             style: const TextStyle(fontSize: 14),
                           ),
                           Text(
@@ -410,7 +447,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(8),
                                     image: DecorationImage(
-                                      image: appNetworkImageProvider(order.product!.productImage),
+                                      image: appNetworkImageProvider(
+                                        order.product!.productImage,
+                                      ),
                                       fit: BoxFit.cover,
                                     ),
                                   ),
@@ -422,11 +461,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   children: [
                                     Text(
                                       order.product!.productName,
-                                      style: const TextStyle(fontWeight: FontWeight.bold),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                     Text(
                                       'Code: ${order.product!.productCode}',
-                                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                                      style: TextStyle(
+                                        color: Colors.grey[600],
+                                        fontSize: 12,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -449,8 +493,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         ),
                         const SizedBox(height: 12),
                         _buildBillingRow('Subtotal', '₹${order.subtotal}'),
-                        _buildBillingRow('Delivery Charge', '₹${order.deliveryCharge}'),
-                        _buildBillingRow('Discount', '-₹${order.discountAmount}'),
+                        _buildBillingRow(
+                          'Delivery Charge',
+                          '₹${order.deliveryCharge}',
+                        ),
+                        _buildBillingRow(
+                          'Discount',
+                          '-₹${order.discountAmount}',
+                        ),
                         _buildBillingRow('Tax Amount', '₹${order.taxAmount}'),
                         const Divider(),
                         _buildBillingRow(
@@ -536,7 +586,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   Widget _buildMeasurementsTab(OrderData order) {
     if (order.measurements.isEmpty) {
-      return const Center(child: Text('No measurements captured for this order.'));
+      return const Center(
+        child: Text('No measurements captured for this order.'),
+      );
     }
 
     return ListView.builder(
@@ -555,12 +607,20 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   children: [
                     Text(
                       m.measurement?.measurementName ?? 'Unknown',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: m.isVerified ? Colors.green[50] : Colors.orange[50],
+                        color: m.isVerified
+                            ? Colors.green[50]
+                            : Colors.orange[50],
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -583,7 +643,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ),
                     Text(
                       '${m.measurementValue} ${m.measurement?.measurementUnit ?? ''}',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ),
@@ -591,7 +654,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   const SizedBox(height: 4),
                   Text(
                     'Remarks: ${m.remarks}',
-                    style: TextStyle(color: Colors.grey[700], fontSize: 12, fontStyle: FontStyle.italic),
+                    style: TextStyle(
+                      color: Colors.grey[700],
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic,
+                    ),
                   ),
                 ],
                 if (m.capturedByUser != null) ...[
@@ -647,7 +714,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 children: [
                   Text(
                     t.title,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
                   Text(
                     t.description,
@@ -672,354 +742,291 @@ class _OrdersScreenState extends State<OrdersScreen> {
   String _getStatusLabel(String status) {
     switch (status) {
       case 'ORDER_CREATED':
+      case 'pending':
+      case 'new':
         return 'New';
+      case 'TAILOR_ASSIGNED':
       case 'ORDER_ASSIGNED':
+      case 'assigned':
         return 'Assigned';
       case 'IN_TAILORING':
+      case 'stitching':
+      case 'STITCHING_STARTED':
         return 'In Tailoring';
       case 'READY_TO_SHIP':
+      case 'READY_FOR_DELIVERY':
+      case 'ready':
         return 'Ready';
       case 'DELIVERED':
         return 'Delivered';
       case 'CANCELLED':
         return 'Cancelled';
       default:
-        return status;
+        return status
+            .split('_')
+            .where((part) => part.isNotEmpty)
+            .map(
+              (part) => part[0].toUpperCase() + part.substring(1).toLowerCase(),
+            )
+            .join(' ');
     }
   }
 
-  Widget _buildStatusBadge(String status) {
-    Color statusColor;
-    final label = _getStatusLabel(status);
+  Color _statusColor(String status) {
     switch (status) {
       case 'ORDER_CREATED':
       case 'pending':
       case 'new':
-        statusColor = Colors.blue;
-        break;
+        return Colors.blue;
+      case 'TAILOR_ASSIGNED':
+      case 'TAILOR_ACCEPTED':
       case 'ORDER_ASSIGNED':
       case 'assigned':
-        statusColor = Colors.orange;
-        break;
+        return Colors.orange;
       case 'IN_TAILORING':
       case 'stitching':
-        statusColor = Colors.purple;
-        break;
+      case 'STITCHING_STARTED':
+      case 'STITCHING_COMPLETED':
+        return Colors.purple;
       case 'READY_TO_SHIP':
+      case 'READY_FOR_DELIVERY':
+      case 'OUT_FOR_DELIVERY':
       case 'ready':
-        statusColor = Colors.teal;
-        break;
+        return Colors.teal;
       case 'DELIVERED':
-        statusColor = Colors.green;
-        break;
+      case 'CUSTOMER_CONFIRMED':
+      case 'PAYMENT_SUCCESS':
+      case 'QC_APPROVED':
+        return Colors.green;
       case 'CANCELLED':
-        statusColor = Colors.red;
-        break;
+      case 'TAILOR_REJECTED':
+      case 'ORDER_REJECTED':
+      case 'QC_FAILED':
+      case 'DELIVERY_FAILED':
+      case 'PAYMENT_FAILED':
+        return Colors.red;
       default:
-        statusColor = Colors.grey;
+        return Colors.grey;
     }
+  }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: statusColor.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: statusColor,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
+  Widget _buildStatusBadge(String status) {
+    return AdminStatusPill(
+      label: _getStatusLabel(status).toUpperCase(),
+      color: _statusColor(status),
     );
+  }
+
+  bool _matchesOrderFilter(OrderData order, String filter) {
+    final dbStatus = order.orderStatus;
+    switch (filter) {
+      case 'All':
+        return true;
+      case 'New':
+        return dbStatus == 'ORDER_CREATED' ||
+            dbStatus == 'pending' ||
+            dbStatus == 'new';
+      case 'Assigned':
+        return dbStatus == 'TAILOR_ASSIGNED' ||
+            dbStatus == 'TAILOR_ACCEPTED' ||
+            dbStatus == 'ORDER_ASSIGNED' ||
+            dbStatus == 'assigned';
+      case 'In Tailoring':
+        return dbStatus == 'IN_TAILORING' ||
+            dbStatus == 'stitching' ||
+            dbStatus == 'STITCHING_STARTED' ||
+            dbStatus == 'STITCHING_COMPLETED';
+      case 'Ready':
+        return dbStatus == 'READY_TO_SHIP' ||
+            dbStatus == 'READY_FOR_DELIVERY' ||
+            dbStatus == 'OUT_FOR_DELIVERY' ||
+            dbStatus == 'ready';
+      case 'Delivered':
+        return dbStatus == 'DELIVERED' || dbStatus == 'CUSTOMER_CONFIRMED';
+      default:
+        return true;
+    }
+  }
+
+  IconData _filterTabIcon(String filter) {
+    switch (filter) {
+      case 'New':
+        return Icons.fiber_new_outlined;
+      case 'Assigned':
+        return Icons.person_pin_outlined;
+      case 'In Tailoring':
+        return Icons.cut_outlined;
+      case 'Ready':
+        return Icons.local_shipping_outlined;
+      case 'Delivered':
+        return Icons.check_circle_outline_rounded;
+      default:
+        return Icons.format_list_bulleted_rounded;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Filter and search
-    List<OrderData> filteredOrders = _allOrders.where((order) {
-      final dbStatus = order.orderStatus;
-      
-      bool statusMatch = false;
-      if (_selectedFilter == 'All') {
-        statusMatch = true;
-      } else if (_selectedFilter == 'New') {
-        statusMatch = dbStatus == 'ORDER_CREATED' || dbStatus == 'pending' || dbStatus == 'new';
-      } else if (_selectedFilter == 'Assigned') {
-        statusMatch = dbStatus == 'ORDER_ASSIGNED' || dbStatus == 'assigned';
-      } else if (_selectedFilter == 'In Tailoring') {
-        statusMatch = dbStatus == 'IN_TAILORING' || dbStatus == 'stitching';
-      } else if (_selectedFilter == 'Ready') {
-        statusMatch = dbStatus == 'READY_TO_SHIP' || dbStatus == 'ready';
-      } else if (_selectedFilter == 'Delivered') {
-        statusMatch = dbStatus == 'DELIVERED';
-      }
+    final filteredOrders = _allOrders.where((order) {
+      if (!_matchesOrderFilter(order, _selectedFilter)) return false;
 
-      final customerName = '${order.customer?.firstName ?? ''} ${order.customer?.lastName ?? ''}'.toLowerCase();
+      final customerName =
+          '${order.customer?.firstName ?? ''} ${order.customer?.lastName ?? ''}'
+              .toLowerCase();
       final orderNumber = order.orderNumber.toLowerCase();
       final itemDetails = order.product?.productName.toLowerCase() ?? '';
 
-      final searchMatch =
-          _searchQuery.isEmpty ||
+      return _searchQuery.isEmpty ||
           customerName.contains(_searchQuery) ||
           orderNumber.contains(_searchQuery) ||
           itemDetails.contains(_searchQuery);
+    }).toList();
 
-      return statusMatch && searchMatch;
+    final tabs = _filters.map((filter) {
+      final count = _allOrders
+          .where((o) => _matchesOrderFilter(o, filter))
+          .length;
+      return AdminFolderTabItem(
+        key: filter,
+        label: filter == 'All' ? 'All orders' : filter,
+        icon: _filterTabIcon(filter),
+        count: count,
+      );
     }).toList();
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 20,
-          runSpacing: 20,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Order Management',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF333333),
-                  ),
-                ),
-                Text(
-                  'Total ${filteredOrders.length} orders found',
-                  style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-                ),
-              ],
+            const Text(
+              'Order Management',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.textPrimary,
+                letterSpacing: -0.3,
+              ),
             ),
-            Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                _buildSearchBar(context),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: 25),
-
-        // Filter & Summary Stats
-        Wrap(
-          spacing: 16,
-          runSpacing: 16,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: MediaQuery.of(context).size.width < 1100
-                  ? (MediaQuery.of(context).size.width < 600
-                        ? double.infinity
-                        : 400)
-                  : 600,
-              height: 45,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: _filters.length,
-                itemBuilder: (context, index) {
-                  final filter = _filters[index];
-                  final isSelected = _selectedFilter == filter;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: FilterChip(
-                      label: Text(filter),
-                      selected: isSelected,
-                      onSelected: (selected) =>
-                          setState(() => _selectedFilter = filter),
-                      backgroundColor: Colors.white,
-                      selectedColor: const Color(0xFF6A1B9A).withOpacity(0.1),
-                      labelStyle: TextStyle(
-                        color: isSelected
-                            ? const Color(0xFF6A1B9A)
-                            : Colors.grey[700],
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                        fontSize: 13,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(
-                          color: isSelected
-                              ? const Color(0xFF6A1B9A)
-                              : Colors.grey[200]!,
-                        ),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                    ),
-                  );
-                },
+            const SizedBox(height: 2),
+            Text(
+              'Showing ${filteredOrders.length} of ${_allOrders.length} orders • Track fulfillment & tailor assignments',
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppTheme.textSecondary,
               ),
             ),
           ],
         ),
+        const SizedBox(height: AppTheme.sectionGap),
+        AdminTableCard(
+          tabs: tabs,
+          selectedTabKey: _selectedFilter,
+          onTabSelected: (key) => setState(() => _selectedFilter = key),
+          searchController: _searchController,
+          searchHint: 'Filter orders by # or customer...',
+          searchQuery: _searchQuery,
+          hasActiveFilters: _searchQuery.isNotEmpty || _selectedFilter != 'All',
+          onClearFilters: () {
+            _searchController.clear();
+            setState(() => _selectedFilter = 'All');
+          },
+          actions: [
+            OutlinedButton.icon(
+              onPressed: _isLoading ? null : _loadOrders,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Refresh'),
+              style: AppTheme.pillOutlinedButtonStyle(),
+            ),
+          ],
+          child: _buildOrdersBody(filteredOrders),
+        ),
+      ],
+    );
+  }
 
-        const SizedBox(height: 25),
+  Widget _buildOrdersBody(List<OrderData> filteredOrders) {
+    if (_isLoading) {
+      return const Padding(
+        padding: EdgeInsets.all(48),
+        child: Center(
+          child: CircularProgressIndicator(color: AppTheme.primary),
+        ),
+      );
+    }
 
-        // Orders Table
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
+    if (filteredOrders.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(48),
+        child: Center(
+          child: Text(
+            'No orders found.',
+            style: TextStyle(color: AppTheme.textSecondary),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 860) {
+              return ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(14),
+                itemCount: filteredOrders.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                itemBuilder: (context, index) =>
+                    _buildMobileOrderCard(filteredOrders[index]),
+              );
+            }
+
+            return buildAdminStyledDataTable(
+              context: context,
+              showCheckboxColumn: true,
+              minWidth: constraints.maxWidth,
+              columns: const [
+                DataColumn(
+                  label: AdminTableHeaderText('Order #', showSortArrow: true),
+                ),
+                DataColumn(label: AdminTableHeaderText('Customer')),
+                DataColumn(label: AdminTableHeaderText('Item')),
+                DataColumn(label: AdminTableHeaderText('Tailor')),
+                DataColumn(label: AdminTableHeaderText('Status')),
+                DataColumn(
+                  numeric: true,
+                  label: AdminTableHeaderText('Total'),
+                ),
+                DataColumn(label: AdminTableHeaderText('Created')),
+                DataColumn(label: Text('')),
+              ],
+              rows: filteredOrders.map(_buildOrderRow).toList(),
+            );
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _isLoading
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(50.0),
-                        child: CircularProgressIndicator(
-                          color: Color(0xFF6A1B9A),
-                        ),
-                      ),
-                    )
-                  : filteredOrders.isEmpty
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(50.0),
-                            child: Text('No orders found.'),
-                          ),
-                        )
-                      : LayoutBuilder(
-                          builder: (context, constraints) {
-                            return SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minWidth: constraints.maxWidth,
-                                ),
-                                child: DataTable(
-                                  headingRowHeight: 56,
-                                  dataRowHeight: 72,
-                                  horizontalMargin: 24,
-                                  columnSpacing: 24,
-                                  headingRowColor: MaterialStateProperty.all(
-                                    Colors.grey[50],
-                                  ),
-                                  columns: const [
-                                    DataColumn(
-                                      label: Text(
-                                        'ORDER INFO',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'CUSTOMER',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'ITEM DETAILS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'ASSIGNED TAILOR',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'STATUS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'AMOUNT',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                    DataColumn(
-                                      label: Text(
-                                        'ACTIONS',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          color: Colors.grey,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  rows: filteredOrders
-                                      .map((order) => _buildOrderRow(order))
-                                      .toList(),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-              // Pagination Placeholder
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Wrap(
-                  spacing: 20,
-                  runSpacing: 20,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'Showing 1 to ${filteredOrders.length} of ${filteredOrders.length} entries',
-                      style: TextStyle(color: Colors.grey[600], fontSize: 13),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildPageButton(Icons.chevron_left_rounded, false),
-                        const SizedBox(width: 8),
-                        _buildPageNumber(1, true),
-                        const SizedBox(width: 8),
-                        _buildPageButton(Icons.chevron_right_rounded, true),
-                      ],
-                    ),
-                  ],
+              Text(
+                _selectedOrderIds.isNotEmpty
+                    ? '${_selectedOrderIds.length} selected • Showing ${filteredOrders.length} orders'
+                    : 'Showing 1 to ${filteredOrders.length} of ${filteredOrders.length} entries',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.textSecondary,
                 ),
               ),
+              if (_selectedOrderIds.isNotEmpty)
+                TextButton(
+                  onPressed: () => setState(() => _selectedOrderIds.clear()),
+                  child: const Text('Clear selection'),
+                ),
             ],
           ),
         ),
@@ -1027,172 +1034,195 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  Widget _buildSearchBar(BuildContext context) {
+  Widget _buildMobileOrderCard(OrderData order) {
+    final customerName =
+        '${order.customer?.firstName ?? ''} ${order.customer?.lastName ?? ''}'
+            .trim();
+    final customerDisplay = customerName.isEmpty ? 'Unknown' : customerName;
+    final rawDate = order.createdAt;
+    final dateStr = rawDate.length >= 10 ? rawDate.substring(0, 10) : 'Recent';
+
     return Container(
-      width: MediaQuery.of(context).size.width < 600 ? double.infinity : 320,
-      height: 45,
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey[200]!),
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(AppTheme.controlRadius),
+        border: Border.all(color: AppTheme.border),
       ),
-      child: TextField(
-        controller: _searchController,
-        decoration: const InputDecoration(
-          hintText: 'Search by Order ID or Name...',
-          hintStyle: TextStyle(fontSize: 14, color: Colors.grey),
-          prefixIcon: Icon(Icons.search_rounded, color: Colors.grey, size: 20),
-          border: InputBorder.none,
-          contentPadding: EdgeInsets.symmetric(vertical: 10),
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  order.orderNumber,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ),
+              _buildStatusBadge(order.orderStatus),
+              _buildOrderRowMenu(order),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '$customerDisplay • ${order.product?.productName ?? 'N/A'}',
+            style: const TextStyle(fontSize: 13, color: AppTheme.textPrimary),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                dateStr,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+              Text(
+                '₹${order.totalAmount}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  DataRow _buildOrderRow(OrderData order) {
-    Color statusColor;
-    final status = order.orderStatus;
-    switch (status) {
-      case 'ORDER_CREATED':
-      case 'pending':
-      case 'new':
-        statusColor = Colors.blue;
-        break;
-      case 'ORDER_ASSIGNED':
-      case 'assigned':
-        statusColor = Colors.orange;
-        break;
-      case 'IN_TAILORING':
-      case 'stitching':
-        statusColor = Colors.purple;
-        break;
-      case 'READY_TO_SHIP':
-      case 'ready':
-        statusColor = Colors.teal;
-        break;
-      case 'DELIVERED':
-        statusColor = Colors.green;
-        break;
-      case 'CANCELLED':
-        statusColor = Colors.red;
-        break;
-      default:
-        statusColor = Colors.grey;
-    }
+  Widget _buildOrderRowMenu(OrderData order) {
+    return AdminRowOverflowMenu(
+      onSelected: (value) {
+        switch (value) {
+          case 'view':
+            _showOrderDetailsDialog(order);
+            break;
+          case 'assign':
+            _showAssignTailorDialog(order);
+            break;
+          case 'status':
+            _showUpdateStatusDialog(order);
+            break;
+        }
+      },
+      items: const [
+        AdminRowActionItem(
+          value: 'view',
+          label: 'View Details',
+          icon: Icons.visibility_outlined,
+        ),
+        AdminRowActionItem(
+          value: 'assign',
+          label: 'Assign/Edit Tailor',
+          icon: Icons.edit_outlined,
+        ),
+        AdminRowActionItem(
+          value: 'status',
+          label: 'Update Order Status',
+          icon: Icons.change_circle_outlined,
+        ),
+      ],
+    );
+  }
 
+  DataRow _buildOrderRow(OrderData order) {
+    final status = order.orderStatus;
     final orderNumber = order.orderNumber;
     final rawDate = order.createdAt;
     final dateStr = rawDate.length >= 10 ? rawDate.substring(0, 10) : 'Recent';
 
-    final customerName = '${order.customer?.firstName ?? ''} ${order.customer?.lastName ?? ''}'.trim();
+    final customerName =
+        '${order.customer?.firstName ?? ''} ${order.customer?.lastName ?? ''}'
+            .trim();
     final customerNameDisplay = customerName.isEmpty ? 'Unknown' : customerName;
-
     final itemDetails = order.product?.productName ?? 'N/A';
-
     final tailorName = order.tailor != null
-        ? '${order.tailor!.firstName} ${order.tailor!.lastName}'
+        ? '${order.tailor!.firstName} ${order.tailor!.lastName}'.trim()
         : 'Unassigned';
-
-    final amount = order.totalAmount;
+    final isSelected = _selectedOrderIds.contains(order.id);
 
     return DataRow(
+      selected: isSelected,
+      onSelectChanged: (selected) {
+        setState(() {
+          if (selected == true) {
+            _selectedOrderIds.add(order.id);
+          } else {
+            _selectedOrderIds.remove(order.id);
+          }
+        });
+      },
       cells: [
         DataCell(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                orderNumber,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF6A1B9A),
-                ),
-              ),
-              Text(
-                dateStr,
-                style: TextStyle(fontSize: 11, color: Colors.grey[500]),
-              ),
-            ],
+          Text(
+            orderNumber,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              color: AppTheme.textPrimary,
+            ),
           ),
         ),
         DataCell(
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 14,
-                backgroundColor: const Color(0xFFF3E5F5),
-                child: Text(
-                  customerNameDisplay.isNotEmpty ? customerNameDisplay[0] : 'U',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF6A1B9A),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                customerNameDisplay,
-                style: const TextStyle(fontWeight: FontWeight.w500),
-              ),
-            ],
+          Text(
+            customerNameDisplay,
+            style: const TextStyle(
+              fontWeight: FontWeight.w500,
+              fontSize: 13,
+              color: AppTheme.textPrimary,
+            ),
           ),
         ),
         DataCell(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                itemDetails,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
+            child: Text(
+              itemDetails,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppTheme.textSecondary,
               ),
-            ],
+            ),
           ),
         ),
         DataCell(
           tailorName == 'Unassigned'
               ? TextButton(
                   onPressed: () => _showAssignTailorDialog(order),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 30),
+                  ),
                   child: const Text(
                     'Assign Now',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.orange,
-                      fontWeight: FontWeight.bold,
+                      color: AppTheme.warning,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 )
               : InkWell(
                   onTap: () => _showAssignTailorDialog(order),
                   borderRadius: BorderRadius.circular(4),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4.0,
-                      vertical: 8.0,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.person_outline_rounded,
-                          size: 14,
-                          color: Colors.grey,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          tailorName,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            decoration: TextDecoration.underline,
-                            color: Color(0xFF6A1B9A),
-                          ),
-                        ),
-                      ],
+                  child: Text(
+                    tailorName,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textPrimary,
+                      decoration: TextDecoration.underline,
                     ),
                   ),
                 ),
@@ -1200,112 +1230,31 @@ class _OrdersScreenState extends State<OrdersScreen> {
         DataCell(
           InkWell(
             onTap: () => _showUpdateStatusDialog(order),
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _getStatusLabel(status),
-                    style: TextStyle(
-                      color: statusColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.arrow_drop_down_rounded,
-                    color: statusColor,
-                    size: 16,
-                  ),
-                ],
-              ),
+            borderRadius: BorderRadius.circular(AppTheme.pillRadius),
+            child: _buildStatusBadge(status),
+          ),
+        ),
+        DataCell(
+          Text(
+            '₹${order.totalAmount}',
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              color: AppTheme.textPrimary,
             ),
           ),
         ),
         DataCell(
-          Text('₹$amount', style: const TextStyle(fontWeight: FontWeight.bold)),
-        ),
-        DataCell(
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(
-                  Icons.visibility_outlined,
-                  size: 20,
-                  color: Colors.grey,
-                ),
-                onPressed: () => _showOrderDetailsDialog(order),
-                tooltip: 'View',
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.edit_outlined,
-                  size: 20,
-                  color: Colors.grey,
-                ),
-                onPressed: () => _showAssignTailorDialog(order),
-                tooltip: 'Assign/Edit Tailor',
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.change_circle_outlined,
-                  size: 20,
-                  color: Colors.grey,
-                ),
-                onPressed: () => _showUpdateStatusDialog(order),
-                tooltip: 'Update Order Status',
-              ),
-            ],
+          Text(
+            dateStr,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppTheme.textSecondary,
+            ),
           ),
         ),
+        DataCell(_buildOrderRowMenu(order)),
       ],
-    );
-  }
-
-  Widget _buildPageButton(IconData icon, bool enabled) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey[200]!),
-      ),
-      child: Icon(
-        icon,
-        size: 18,
-        color: enabled ? Colors.black87 : Colors.grey[300],
-      ),
-    );
-  }
-
-  Widget _buildPageNumber(int number, bool isSelected) {
-    return Container(
-      width: 32,
-      height: 32,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: isSelected ? const Color(0xFF6A1B9A) : Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isSelected ? const Color(0xFF6A1B9A) : Colors.grey[200]!,
-        ),
-      ),
-      child: Text(
-        '$number',
-        style: TextStyle(
-          color: isSelected ? Colors.white : Colors.black87,
-          fontWeight: FontWeight.bold,
-          fontSize: 13,
-        ),
-      ),
     );
   }
 }

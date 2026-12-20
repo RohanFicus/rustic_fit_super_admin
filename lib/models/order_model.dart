@@ -67,6 +67,8 @@ class OrderData {
   final String totalAmount;
   final String estimatedDeliveryDate;
   final String specialInstruction;
+  final String? sourceCartId;
+  final String? paymentPlan;
   final String createdAt;
   final String updatedAt;
   final List<OrderMeasurement> measurements;
@@ -92,6 +94,8 @@ class OrderData {
     required this.totalAmount,
     required this.estimatedDeliveryDate,
     required this.specialInstruction,
+    this.sourceCartId,
+    this.paymentPlan,
     required this.createdAt,
     required this.updatedAt,
     required this.measurements,
@@ -119,6 +123,8 @@ class OrderData {
       totalAmount: json['totalAmount']?.toString() ?? '0.00',
       estimatedDeliveryDate: json['estimatedDeliveryDate'] ?? '',
       specialInstruction: json['specialInstruction'] ?? '',
+      sourceCartId: json['sourceCartId']?.toString(),
+      paymentPlan: json['paymentPlan']?.toString(),
       createdAt: json['createdAt'] ?? '',
       updatedAt: json['updatedAt'] ?? '',
       measurements: (json['measurements'] as List?)

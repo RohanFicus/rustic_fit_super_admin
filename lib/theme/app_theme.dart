@@ -9,6 +9,8 @@ class AppTheme {
   static const Color scaffoldBg = Color(0xFFF5F5F5);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color subtleSurface = Color(0xFFF8F9FA);
+  static const Color tableHeaderBg = Color(0xFFF6F7FB);
+  static const Color tabInactiveBg = Color(0xFFF1F3F9);
   static const Color border = Color(0xFFE5E7EB);
   static const Color divider = Color(0xFFF1F5F9);
 
@@ -29,6 +31,7 @@ class AppTheme {
   // Radii & Spacing
   static const double cardRadius = 12.0;
   static const double controlRadius = 8.0;
+  static const double pillRadius = 999.0;
   static const double cardPadding = 16.0;
   static const double sectionGap = 16.0;
   static const double pagePaddingDesktop = 20.0;
@@ -100,6 +103,35 @@ class AppTheme {
           padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(controlRadius),
+      ),
+      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    );
+  }
+
+  static ButtonStyle pillPrimaryButtonStyle({EdgeInsetsGeometry? padding}) {
+    return ElevatedButton.styleFrom(
+      backgroundColor: primary,
+      foregroundColor: Colors.white,
+      elevation: 0,
+      padding:
+          padding ?? const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(pillRadius),
+      ),
+      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    );
+  }
+
+  static ButtonStyle pillOutlinedButtonStyle({EdgeInsetsGeometry? padding}) {
+    return OutlinedButton.styleFrom(
+      foregroundColor: textPrimary,
+      backgroundColor: surface,
+      side: const BorderSide(color: border),
+      elevation: 0,
+      padding:
+          padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(pillRadius),
       ),
       textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
     );
